@@ -10,13 +10,16 @@
 #   sh scripts/install-gno.sh
 #   export GNOROOT="$HOME/.gno/src/gno-v1.8.1-rc.1" PATH="$HOME/.gno/bin:$PATH"
 #
-# Override GNO_VERSION, INSTALLER_SHA256 and GNO_DIR together when Onyx
-# upgrades (misc/deployments/onyx.gno.land/UPGRADES.md in gnolang/gno).
+# When Onyx upgrades (misc/deployments/onyx.gno.land/UPGRADES.md in
+# gnolang/gno), change GNO_VERSION, INSTALLER_SHA256 and GNO_COMMIT together.
+# GNO_DIR moves the whole install (default $HOME/.gno).
 set -eu
 
 GNO_VERSION="${GNO_VERSION:-v1.8.1-rc.1}"
 # sha256 of misc/install.sh at GNO_VERSION.
 INSTALLER_SHA256="${INSTALLER_SHA256:-46ee65172383f22d117eb430793e03222e17cfbfd445275cc2777dae2575d6c6}"
+# Commit GNO_VERSION resolves to; GNOROOT must be exactly this tree.
+GNO_COMMIT="${GNO_COMMIT:-296f29ac3a70e2110bdc84c0975aa43625b31132}"
 GNO_DIR="${GNO_DIR:-$HOME/.gno}"
 BIN_DIR="$GNO_DIR/bin"
 SRC_DIR="$GNO_DIR/src/gno-$GNO_VERSION"
@@ -40,10 +43,15 @@ if [ "$got" != "$INSTALLER_SHA256" ]; then
 fi
 sh "$installer" --version "$GNO_VERSION" --dir "$BIN_DIR"
 
-if [ ! -d "$SRC_DIR/gnovm/stdlibs" ]; then
+if [ ! -d "$SRC_DIR" ]; then
 	mkdir -p "$(dirname "$SRC_DIR")"
 	git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$GNO_VERSION" \
 		https://github.com/gnolang/gno.git "$SRC_DIR"
+fi
+head="$(git -C "$SRC_DIR" rev-parse HEAD 2>/dev/null || true)"
+if [ "$head" != "$GNO_COMMIT" ] || [ ! -d "$SRC_DIR/gnovm/stdlibs" ]; then
+	echo "install-gno: $SRC_DIR is at ${head:-no git commit}, want $GNO_COMMIT ($GNO_VERSION); remove it and rerun" >&2
+	exit 1
 fi
 
 echo "install-gno: $("$BIN_DIR/gno" version)"
