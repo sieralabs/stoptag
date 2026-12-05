@@ -319,6 +319,11 @@ func TestScenario12RenderReflectsClearedFlowAndDirectCallerRequired(t *testing.T
 		t.Fatalf("unexpected cleared flow state: status=%d revision=%d cleared=%d by=%s", a.Status, a.Revision, a.ClearedRevision, a.ClearedBy.String())
 	}
 
+	index := Render("")
+	if !strings.Contains(index, "](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/"+testAsset+")") {
+		t.Fatalf("index missing gnoweb asset link:\n%s", index)
+	}
+
 	page := Render("asset/" + testAsset)
 	for _, want := range []string{"CHECKED_OUT", "repair-cleared", testInspector, "Updated:", "Recent transitions"} {
 		if !strings.Contains(page, want) {

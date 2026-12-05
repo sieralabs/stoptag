@@ -317,7 +317,7 @@ func renderIndex() string {
 	out += "| Asset | Status | Revision | QR status path |\n|---|---:|---:|---|\n"
 	for i := range assets {
 		a := &assets[i]
-		out += "| `" + a.ID + "` | " + statusName(a.Status) + " | " + strconv.Itoa(a.Revision) + " | [status](asset/" + a.ID + ") |\n"
+		out += "| `" + a.ID + "` | " + statusName(a.Status) + " | " + strconv.Itoa(a.Revision) + " | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/" + a.ID + ") |\n"
 	}
 	out += "\n## Roles\n\n"
 	out += "- Admin: `" + admin.String() + "`\n"
