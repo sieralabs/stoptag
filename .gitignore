@@ -1,0 +1,15 @@
+# Local-only notes and credentials. Never commit these.
+RUNBOOK.md
+.git-credentials
+*.secret
+*.pass
+
+# Gno key material, in case a keybase or export lands in the tree.
+*.armor
+priv_validator_key.json
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+*.swp
