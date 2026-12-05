@@ -12,10 +12,17 @@ cd "$(dirname "$0")/.."
 
 ALLOWED_IMPORTS=""
 
-# Run gno list on its own line so set -e stops on its failure, and refuse an
-# empty result, so the audit can never pass without checking anything.
+# Run gno list on its own line so set -e stops on its failure. gno list exits 0
+# even when a file does not parse; it reports that in .Errors and may then
+# list no imports. Refuse any reported error and an empty file list, so the
+# audit can never pass without checking the imports.
 package_json="$(gno list -json ./realm)"
-if ! printf '%s\n' "$package_json" | jq -e '(.Files.PackageSource | length) > 0' >/dev/null; then
+errors="$(printf '%s\n' "$package_json" | jq -c '.Errors // [] | select(length > 0)')"
+if [ -n "$errors" ]; then
+	echo "audit: gno list reported package errors: $errors" >&2
+	exit 1
+fi
+if ! printf '%s\n' "$package_json" | jq -e '(.Files.PackageSource // [] | length) > 0' >/dev/null; then
 	echo "audit: gno list found no production files in ./realm" >&2
 	exit 1
 fi
