@@ -2,7 +2,6 @@
 import json
 import os
 import re
-import shutil
 import subprocess
 import tempfile
 import time
@@ -16,6 +15,7 @@ GAS_FEE = "30000ugnot"
 DEPLOY_GAS_WANTED = "35000000"
 DEPLOY_GAS_FEE = "35000ugnot"
 MAX_DEPOSIT = "1500000ugnot"
+DEPLOY_MAX_DEPOSIT = "15000000ugnot"
 KEYS = {
     "admin": "lane2_admin",
     "desk": "lane2_desk",
@@ -124,13 +124,15 @@ def tx(role, func, args, expect=True, note="", simulate=False, pkg=None, expecte
 def deploy_package(pkg, note):
     with tempfile.TemporaryDirectory(prefix="stoptag-deploy-") as tmp:
         tmpath = Path(tmp)
-        shutil.copy(root / "realm" / "stoptag" / "stoptag.gno", tmpath / "stoptag.gno")
+        package_name = pkg.rsplit("/", 1)[-1]
+        source = (root / "realm" / "stoptag" / "stoptag.gno").read_text()
+        (tmpath / "stoptag.gno").write_text(source.replace("package stoptag", f"package {package_name}", 1))
         (tmpath / "gnomod.toml").write_text(f'module = "{pkg}"\ngno = "0.9"\n')
         cmd = [
             "gnokey", "maketx", "addpkg", KEYS["admin"], "-home", HOME,
             "-insecure-password-stdin", "-pkgdir", tmp, "-pkgpath", pkg,
             "-gas-fee", DEPLOY_GAS_FEE, "-gas-wanted", DEPLOY_GAS_WANTED,
-            "-max-deposit", MAX_DEPOSIT, "-chainid", CHAIN, "-remote", RPC,
+            "-max-deposit", DEPLOY_MAX_DEPOSIT, "-chainid", CHAIN, "-remote", RPC,
         ]
         rc, out = run(cmd, password + "\n", timeout=150)
     ok, txh, height, gas, err = parse_tx_output(out)
@@ -149,7 +151,19 @@ def deploy_package(pkg, note):
         "error": err,
     }
     append_step(item, ok)
+    wait_package_active(pkg)
     return item
+
+
+def wait_package_active(pkg):
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        rc, out = run(["gnokey", "query", "vm/qeval", "--data", f'{pkg}.GetAssetRevision("nonexistent")', "--remote", RPC], timeout=30)
+        if rc == 0:
+            print("PASS package active", pkg, flush=True)
+            return
+        time.sleep(3)
+    raise SystemExit("package was not activated by an Onyx package approver within 180 seconds: " + pkg)
 
 
 def qeval(expr, pkg=None):
