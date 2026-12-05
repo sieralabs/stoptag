@@ -230,12 +230,31 @@ def capaid(n):
     return f"c{run_id[-6:]}-s{n:02d}"
 
 
+def validate_target_roles():
+    rendered = qrender("")
+    for role, label in [
+        ("admin", "Admin"),
+        ("desk", "Desk"),
+        ("maintainer", "Maintainer"),
+        ("inspector", "Inspector"),
+    ]:
+        match = re.search(rf"- {label}: `(g1[a-z0-9]+)`", rendered)
+        got = match.group(1) if match else ""
+        if got != ADDR[role]:
+            raise SystemExit(
+                f"target realm {label.lower()} role mismatch: got {got or 'unparsed'}, "
+                f"want {ADDR[role]}; use a fresh deployment or a realm initialized with the Lane 2 test wallets"
+            )
+    print("PASS target roles match Lane 2 wallets", flush=True)
+
+
 fatal_error = None
 try:
     if not target_override or os.environ.get("STOPTAG_DEPLOY") == "1":
         deploy_package(PKG, "00 deploy target realm")
     if not target_override or os.environ.get("STOPTAG_INITIALIZE") == "1" or os.environ.get("STOPTAG_DEPLOY") == "1":
         tx("admin", "Initialize", [ADDR["desk"], ADDR["maintainer"], ADDR["inspector"]], note="00 initialize target roles")
+    validate_target_roles()
 
     # 1 normal issue/return
     a = aid(1); register(a)
