@@ -25,10 +25,11 @@ const (
 )
 
 var (
-	admin      address
-	desk       address
-	maintainer address
-	inspector  address
+	admin        address
+	desk         address
+	maintainer   address
+	inspector    address
+	deployedPath string
 
 	assets []Asset
 )
@@ -64,10 +65,10 @@ func Initialize(cur realm, deskAddr, maintainerAddr, inspectorAddr address) {
 	if caller != namespaceAdmin(cur) {
 		panic("unauthorized admin")
 	}
-	initializeCore(caller, deskAddr, maintainerAddr, inspectorAddr)
+	initializeCore(caller, deskAddr, maintainerAddr, inspectorAddr, cur.PkgPath())
 }
 
-func initializeCore(caller address, deskAddr, maintainerAddr, inspectorAddr address) {
+func initializeCore(caller address, deskAddr, maintainerAddr, inspectorAddr address, pkgPath string) {
 	if admin != "" {
 		panic("already initialized")
 	}
@@ -79,6 +80,7 @@ func initializeCore(caller address, deskAddr, maintainerAddr, inspectorAddr addr
 	desk = deskAddr
 	maintainer = maintainerAddr
 	inspector = inspectorAddr
+	deployedPath = pkgPath
 
 	chain.Emit("StopTagInitialized", "admin", admin.String(), "desk", desk.String(), "maintainer", maintainer.String(), "inspector", inspector.String())
 }
@@ -171,6 +173,9 @@ func returnAssetCore(caller address, assetID string, expectedRevision int, fault
 	if caller != a.Borrower {
 		panic("only recorded borrower can return")
 	}
+	if faultCode != 0 {
+		validateActionCode(faultCode, "invalid fault code")
+	}
 
 	a.Borrower = ""
 	if faultCode == 0 {
@@ -178,7 +183,6 @@ func returnAssetCore(caller address, assetID string, expectedRevision int, fault
 		advance(a, caller, "returned", 0, 0)
 		return
 	}
-	validateActionCode(faultCode, "invalid fault code")
 	a.Status = statusHeld
 	a.FaultCode = faultCode
 	a.RepairCode = 0
@@ -322,9 +326,10 @@ func renderIndex() string {
 	out := "# StopTag equipment desk\n\n"
 	out += "Shared-equipment checkout state. A fault hold blocks reissue until a different authorized inspector clears the exact repair revision.\n\n"
 	out += "| Asset | Status | Revision | QR status path |\n|---|---:|---:|---|\n"
+	webPath := strings.TrimPrefix(deployedPath, "gno.land/")
 	for i := range assets {
 		a := &assets[i]
-		out += "| `" + a.ID + "` | " + statusName(a.Status) + " | " + strconv.Itoa(a.Revision) + " | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/" + a.ID + ") |\n"
+		out += "| `" + a.ID + "` | " + statusName(a.Status) + " | " + strconv.Itoa(a.Revision) + " | [status](/" + webPath + ":asset/" + a.ID + ") |\n"
 	}
 	out += "\n## Roles\n\n"
 	out += "- Admin: `" + admin.String() + "`\n"

@@ -22,11 +22,12 @@ func resetTestState() {
 	desk = ""
 	maintainer = ""
 	inspector = ""
+	deployedPath = ""
 	assets = nil
 }
 
 func initializeTest() {
-	initializeCore(address(testAdmin), address(testDesk), address(testMaintainer), address(testInspector))
+	initializeCore(address(testAdmin), address(testDesk), address(testMaintainer), address(testInspector), realmPath)
 }
 
 func configureRolesAs(caller, deskAddr, maintainerAddr, inspectorAddr string) {
@@ -173,10 +174,13 @@ func TestScenario04NonBorrowerReturnRejected(t *testing.T) {
 	expectPanic(t, func() {
 		returnAssetAs(testInspector, testAsset, 2, 0)
 	})
+	expectPanic(t, func() {
+		returnAssetAs(testBorrower, testAsset, 2, 100)
+	})
 
 	a := assetForTest(t, testAsset)
 	if a.Status != statusCheckedOut || a.Revision != 2 || a.Borrower != address(testBorrower) {
-		t.Fatalf("non-borrower return changed state: status=%d revision=%d borrower=%s", a.Status, a.Revision, a.Borrower.String())
+		t.Fatalf("rejected return changed state: status=%d revision=%d borrower=%s", a.Status, a.Revision, a.Borrower.String())
 	}
 }
 
