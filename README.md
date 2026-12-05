@@ -108,7 +108,7 @@ Any other pair of action and status is rejected. `Issue` is allowed only from `A
 
 ## Realm API
 
-Package path: `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag`. Every write is a crossing function, callable with `gnokey maketx call` or from the gnoweb Actions tab, and returns the asset's new revision.
+Package path: `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag`. Every write is a crossing function, callable with `gnokey maketx call` or from the gnoweb Actions tab. The seven lifecycle writes return the asset's new revision; `GrantRole` and `RevokeRole` return nothing.
 
 | Function | Signer | State today |
 | --- | --- | --- |
