@@ -1,0 +1,1859 @@
+{
+  "run_id": "1796512602",
+  "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+  "chain_id": "onyx-1",
+  "rpc": "https://rpc.onyx.testnets.gno.land:443",
+  "steps": [
+    {
+      "scenario": "00 deploy target realm",
+      "role": "admin",
+      "function": "AddPackage",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "PYFzkXaBR7H9PZsOy/Xpli84RpG+SWncEj6yIdcvueM=",
+      "height": "1653196",
+      "gas_used": "19799131",
+      "error": ""
+    },
+    {
+      "scenario": "00 initialize target roles",
+      "role": "admin",
+      "function": "Initialize",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "g1lme3l869974txn3p6hx50k5vkd0daeu7knnygm",
+        "g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e",
+        "g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "eXgZOJ4ZAc0ibTn9C+EeTREIxlxXTHaqelHLWzucgiU=",
+      "height": "1653207",
+      "gas_used": "4662058",
+      "error": ""
+    },
+    {
+      "scenario": "register l296512602-s01",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s01"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "9+wviwFwiW4/stsK9OY80hOi0uOshrYSmn8BwVZf9MA=",
+      "height": "1653208",
+      "gas_used": "3322503",
+      "error": ""
+    },
+    {
+      "scenario": "01 normal issue",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s01",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        1
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "QGA67TBAcrC3zSejmg3CMc6SdRLzS/pX/BFW7zctox0=",
+      "height": "1653209",
+      "gas_used": "4476948",
+      "error": ""
+    },
+    {
+      "scenario": "01 normal return",
+      "role": "borrower",
+      "function": "ReturnAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s01",
+        2,
+        0
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "nFrZ7SqxHm9jGWOCUxof1LeCq2dPU71T2NVpqzWvt50=",
+      "height": "1653210",
+      "gas_used": "4045888",
+      "error": ""
+    },
+    {
+      "scenario": "register l296512602-s02",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s02"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "HFWo7hd4QqO5Dfjg0AkNxC8mReH5HWqo1ogDsO5Edi4=",
+      "height": "1653211",
+      "gas_used": "3681231",
+      "error": ""
+    },
+    {
+      "scenario": "02 issue",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s02",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        1
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "KxuegjWPkaRhZB9VK3z6ImobdIQ0ULx0PUnWYEkVge0=",
+      "height": "1653212",
+      "gas_used": "4565813",
+      "error": ""
+    },
+    {
+      "scenario": "02 fault return",
+      "role": "borrower",
+      "function": "ReturnAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s02",
+        2,
+        11
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "C41ZOf2CXJaRNQaeTASxLrEaWO3io3eV6yUixoLJ/bA=",
+      "height": "1653213",
+      "gas_used": "4211973",
+      "error": ""
+    },
+    {
+      "scenario": "02 issue blocked in HELD",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s02",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        3
+      ],
+      "expected": "failure: asset is not available",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "2750819",
+      "error": "asset is not available errors.FmtError{format:\"asset is not available\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "03 repair recorded",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s02",
+        3,
+        21
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "o9SKuMFQmoi7NRfAVDV7wjO1VX5iSqk4nEZPYd85Rw0=",
+      "height": "1653214",
+      "gas_used": "4411516",
+      "error": ""
+    },
+    {
+      "scenario": "03 issue blocked in REPAIR_RECORDED",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s02",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        4
+      ],
+      "expected": "failure: asset is not available",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "2751699",
+      "error": "asset is not available errors.FmtError{format:\"asset is not available\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "register l296512602-s04",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s04"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "Ohx2//UPLGYlJ2UOq6gQ4K9oOKcSsajJAs3maPhG9Bg=",
+      "height": "1653215",
+      "gas_used": "4020178",
+      "error": ""
+    },
+    {
+      "scenario": "04 issue",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s04",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        1
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "ttlvCLNCHZBx075qWm4ZWcCSwgTPQa2QKbHSjQ4Hl8o=",
+      "height": "1653216",
+      "gas_used": "4655950",
+      "error": ""
+    },
+    {
+      "scenario": "04 non-borrower return rejected",
+      "role": "inspector",
+      "function": "ReturnAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s04",
+        2,
+        0
+      ],
+      "expected": "failure: only recorded borrower can return",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "2269441",
+      "error": "only recorded borrower can return errors.FmtError{format:\"only recorded borrower can return\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "04 cleanup return",
+      "role": "borrower",
+      "function": "ReturnAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s04",
+        2,
+        0
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "opotwMDqBmLvWeU/7kLHuVr3SNFww3KRv08VAUOC/98=",
+      "height": "1653217",
+      "gas_used": "4224890",
+      "error": ""
+    },
+    {
+      "scenario": "register l296512602-s05",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s05"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "WkSNQdB/m+JRsVwggpyEFYWJF048BTID5xq+5qmsVC4=",
+      "height": "1653218",
+      "gas_used": "4348471",
+      "error": ""
+    },
+    {
+      "scenario": "05 place hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s05",
+        1,
+        31
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "Df8hDbQMiItRq6VDLhspE2tJeBCsK0R4Tr1gltCXsAQ=",
+      "height": "1653219",
+      "gas_used": "4315218",
+      "error": ""
+    },
+    {
+      "scenario": "05 unauthorized repair rejected",
+      "role": "desk",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s05",
+        2,
+        32
+      ],
+      "expected": "failure: unauthorized maintainer",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "1720202",
+      "error": "unauthorized maintainer errors.FmtError{format:\"unauthorized maintainer\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "06 repair recorded",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s05",
+        2,
+        32
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "d6RWM6/4IrF4PUKYmaMEXNLy4H7tcp4lTi9nQt1WPNs=",
+      "height": "1653220",
+      "gas_used": "4453337",
+      "error": ""
+    },
+    {
+      "scenario": "06 unauthorized clearance rejected",
+      "role": "desk",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s05",
+        3
+      ],
+      "expected": "failure: unauthorized inspector",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "1718109",
+      "error": "unauthorized inspector errors.FmtError{format:\"unauthorized inspector\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "07 temporarily make maintainer inspector",
+      "role": "admin",
+      "function": "ConfigureRoles",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "g1lme3l869974txn3p6hx50k5vkd0daeu7knnygm",
+        "g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e",
+        "g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "U+8VTQ/Zws84+b3U24gMQrXfhvg0cph+FSW4V0flLbE=",
+      "height": "1653221",
+      "gas_used": "3549845",
+      "error": ""
+    },
+    {
+      "scenario": "07 same-signer clearance rejected",
+      "role": "maintainer",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s05",
+        3
+      ],
+      "expected": "failure: repairer cannot clear own repair",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "2345483",
+      "error": "repairer cannot clear own repair errors.FmtError{format:\"repairer cannot clear own repair\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "07 restore inspector",
+      "role": "admin",
+      "function": "ConfigureRoles",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "g1lme3l869974txn3p6hx50k5vkd0daeu7knnygm",
+        "g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e",
+        "g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "bsNbtb5sGERpTRo0eeScboQURpMyDmypfA24CZpx7eQ=",
+      "height": "1653222",
+      "gas_used": "3549845",
+      "error": ""
+    },
+    {
+      "scenario": "07 independent clearance cleanup",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s05",
+        3
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "7G1AXltQmg6oqgvepy1spg7HjQTG3VNZg2bR6AYMzsg=",
+      "height": "1653223",
+      "gas_used": "4442162",
+      "error": ""
+    },
+    {
+      "scenario": "register l296512602-s08",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s08"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "umKopSOPNkHyzs22YKSyWpzLu1b0z00G/bZeCLyEXZA=",
+      "height": "1653224",
+      "gas_used": "4688911",
+      "error": ""
+    },
+    {
+      "scenario": "08 stale issue rejected",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s08",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        2
+      ],
+      "expected": "failure: stale asset revision",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "3007509",
+      "error": "stale asset revision errors.FmtError{format:\"stale asset revision\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "08 correct issue",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s08",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        1
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "lmDHBzgGReBQUCjF+XLlCyqoF6QYRdXbLk9B7LGY/LI=",
+      "height": "1653225",
+      "gas_used": "4836210",
+      "error": ""
+    },
+    {
+      "scenario": "08 cleanup return",
+      "role": "borrower",
+      "function": "ReturnAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s08",
+        2,
+        0
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "HFedyE5PmAMm4jRNVj1pvsVcudYgww561L28FqPSRT4=",
+      "height": "1653226",
+      "gas_used": "4405261",
+      "error": ""
+    },
+    {
+      "scenario": "register l296512602-s09",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s09"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "J8EhlE4ri3ZP5FX9Kw/QOJzo+SpWFetkmG8g4S3xKUc=",
+      "height": "1653227",
+      "gas_used": "5017854",
+      "error": ""
+    },
+    {
+      "scenario": "09 first hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s09",
+        1,
+        41
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "2KSzF92AfiWwUOW1UVfMK5ZfKL698CjNpeN0oDdmkfM=",
+      "height": "1653228",
+      "gas_used": "4495705",
+      "error": ""
+    },
+    {
+      "scenario": "09 first repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s09",
+        2,
+        42
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "hR1EXRmRxp6JcvBwdf+1CW2ccnSqZUBoWdb/Kw4shDA=",
+      "height": "1653229",
+      "gas_used": "4633961",
+      "error": ""
+    },
+    {
+      "scenario": "09 second fault",
+      "role": "maintainer",
+      "function": "ReportFault",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s09",
+        3,
+        43
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "VFZ0zz+8DMYNyR3BnBmWhtMjeeiPHQgJ2mvQXZILdvQ=",
+      "height": "1653230",
+      "gas_used": "4838567",
+      "error": ""
+    },
+    {
+      "scenario": "09 pending clearance invalidated",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s09",
+        3
+      ],
+      "expected": "failure: no repair is pending clearance",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "2514101",
+      "error": "no repair is pending clearance errors.FmtError{format:\"no repair is pending clearance\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "09 replacement repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s09",
+        4,
+        44
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "UBd0PN0Rc+Rlc2KfJBxXZ8+Rw23Byhph7eJTTRtiWJA=",
+      "height": "1653231",
+      "gas_used": "4907006",
+      "error": ""
+    },
+    {
+      "scenario": "09 stale repair revision rejected",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s09",
+        3
+      ],
+      "expected": "failure: stale repair revision",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "2516323",
+      "error": "stale repair revision errors.FmtError{format:\"stale repair revision\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "09 exact repair clearance",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s09",
+        5
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "6dCmhD2FBVyPRPYyEDjc8k88VmWuonr6WNNljMVGBkU=",
+      "height": "1653232",
+      "gas_used": "4895698",
+      "error": ""
+    },
+    {
+      "scenario": "register l296512602-s10",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s10"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "mugkhIKGOJjXn2jzrLjhTTXV3F9rINp44QItSmGDG+E=",
+      "height": "1653233",
+      "gas_used": "5374904",
+      "error": ""
+    },
+    {
+      "scenario": "10 first issue",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s10",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        1
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "8S60PeJ1Bv39LjefiuYaGSqR1g8VAWPQlg3XPcJeyOc=",
+      "height": "1653234",
+      "gas_used": "5016031",
+      "error": ""
+    },
+    {
+      "scenario": "10 double issue rejected",
+      "role": "desk",
+      "function": "IssueAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s10",
+        "g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s",
+        2
+      ],
+      "expected": "failure: asset is not available",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "3182669",
+      "error": "asset is not available errors.FmtError{format:\"asset is not available\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "10 cleanup return",
+      "role": "borrower",
+      "function": "ReturnAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s10",
+        2,
+        0
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "rjXEtTU2dzAIzJIKYRfr0JxVF6a+TTXU57PN3tDr5Vk=",
+      "height": "1653235",
+      "gas_used": "4585122",
+      "error": ""
+    },
+    {
+      "scenario": "register l296512602-s11",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "pn3esmYRCaO/0Yj3MTZoNxMknuhK4ijjiPghoJk4dfM=",
+      "height": "1653236",
+      "gas_used": "5703667",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 1 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        1,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "Cz/dypfUryr93ejlu/C0D/dvaxAUayrQZM2jCz1gwcc=",
+      "height": "1653237",
+      "gas_used": "4675400",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 1 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        2,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "pLe1LlkkZFiLGd11zxwZ1b3pDKVrNMGG9t9hsdzfg58=",
+      "height": "1653238",
+      "gas_used": "4813636",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 1 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        3
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "MHH6Da/oI/Wi2N7uyVDVYC2HyTAjvxuyJCmDwRMV1BU=",
+      "height": "1653239",
+      "gas_used": "4802328",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 2 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        4,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "BqjFDXUbgFeSbEsVMK9e85VGtDxh32d+dggPk248njg=",
+      "height": "1653240",
+      "gas_used": "5087387",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 2 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        5,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "ZeSDchDEUUcRFTbPvb2ItntL7nejAHyRYIkgdeZlwmU=",
+      "height": "1653241",
+      "gas_used": "5222815",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 2 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        6
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "C8U0q3OyXt9f1uWzVcyMOL93WOiwTxNQNS2wL5d9ICA=",
+      "height": "1653242",
+      "gas_used": "5211509",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 3 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        7,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "YrbYyhzKdy0IGq59UqPlnve5ThocaNuTnBFl5B/12aA=",
+      "height": "1653243",
+      "gas_used": "5496568",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 3 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        8,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "6aHE2vnoWpO25oh646jrslucqPUmgqi/CHUATTp+0pQ=",
+      "height": "1653244",
+      "gas_used": "5636484",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 3 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        9
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "+94mYm+wGi14CT8aqpllSGLorob3i1B+El9Bgc/IYFM=",
+      "height": "1653245",
+      "gas_used": "5588042",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 4 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        10,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "YnzGEK9teM6x/hcRYoKj5WTbS5iD8iKTg/GC+b9A97A=",
+      "height": "1653246",
+      "gas_used": "5736857",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 4 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        11,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "M0ll0GiPbbjDH8E1qDUlAyc+7Bw2aQHqPk3SxLlTXIo=",
+      "height": "1653247",
+      "gas_used": "5735964",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 4 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        12
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "NUO3GjHfbsFDWVy786F/9Tqx+PDbjGbjMFKvGRNTwpc=",
+      "height": "1653248",
+      "gas_used": "5588132",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 5 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        13,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "yJZpsfW22G7T7h8WpsVv+IhCQTAXaLHjGITkcWaNOf0=",
+      "height": "1653249",
+      "gas_used": "5736857",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 5 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        14,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "xcmXFaEPC3gkoIiP/Y7Fabo9LMXz3sZUTrXggzpZUe0=",
+      "height": "1653250",
+      "gas_used": "5735964",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 5 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        15
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "CTLkkt5BiOzFNwB8lRuv03jx8OTSiNhwKmTTSruY+rE=",
+      "height": "1653251",
+      "gas_used": "5588132",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 6 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        16,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "C360X9aKqFjSYtYUr1JuYKheJfhGljkM934I1U4D/+s=",
+      "height": "1653252",
+      "gas_used": "5736857",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 6 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        17,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "JNPm1V28O17MLPaM1emJH2d4+O7srPtvT+Mq8+FP6sA=",
+      "height": "1653253",
+      "gas_used": "5735964",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 6 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        18
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "RYmrCdBeJuDlQxbrq+wCMcaZd8LFOG735HyK6wi9cdA=",
+      "height": "1653254",
+      "gas_used": "5588132",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 7 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        19,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "EOBha52jBVVY9RfYk2VVGsvJXvGX2LwxgoLmiSmta58=",
+      "height": "1653255",
+      "gas_used": "5736857",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 7 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        20,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "oli1qS2P/Yor7ND6loax7DxhAZWANu/ol4l2ps4WzR0=",
+      "height": "1653256",
+      "gas_used": "5735964",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 7 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        21
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "XxBbsZVUM+yNVTYe6ST51XnkCP/yKWd2u7ECKuqeKDo=",
+      "height": "1653257",
+      "gas_used": "5588132",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 8 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        22,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "9XJyiq1rgTk777i6Zzr6/j2OxScZaiA9+JSPTOa++18=",
+      "height": "1653258",
+      "gas_used": "5736857",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 8 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        23,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "IaXNVJL/oOysvNGtW38ZQhlEqsPpA6lA0nwAbQMvEGo=",
+      "height": "1653259",
+      "gas_used": "5735964",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 8 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        24
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "r+Qadjb2cBVTNGXexwF5TZPVWkBLaK1ZOKpp8epZt18=",
+      "height": "1653260",
+      "gas_used": "5588132",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 9 hold",
+      "role": "desk",
+      "function": "PlaceHold",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        25,
+        51
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "1YRAF5sb8EKpkuKmrAYA5rybsJwAAFSYPWyzLCL9MKw=",
+      "height": "1653261",
+      "gas_used": "5736857",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 9 repair",
+      "role": "maintainer",
+      "function": "RecordRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        26,
+        52
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "tiAKpG66cjmx2MWD2yC3bgsbbjy1dP5uFFQ+uj16Yng=",
+      "height": "1653262",
+      "gas_used": "5735964",
+      "error": ""
+    },
+    {
+      "scenario": "11 cycle 9 clear",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s11",
+        27
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "qVNDlZnjllTXseiXui05eN7j2o2XzAUmT71AdJvlVe0=",
+      "height": "1653263",
+      "gas_used": "5588132",
+      "error": ""
+    },
+    {
+      "scenario": "11 deploy disposable capacity realm",
+      "role": "admin",
+      "function": "AddPackage",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "bpqppTtUBrHq82gx+mlrh0H4X8ehn9uSTeyGwt/3g5U=",
+      "height": "1653264",
+      "gas_used": "19796523",
+      "error": ""
+    },
+    {
+      "scenario": "11 initialize capacity roles",
+      "role": "admin",
+      "function": "Initialize",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "g1lme3l869974txn3p6hx50k5vkd0daeu7knnygm",
+        "g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e",
+        "g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "P4k0cMonifWfFms8XrqP+5hNWTboHQl9n9xVHN88Ckc=",
+      "height": "1653273",
+      "gas_used": "4656997",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s01",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s01"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "86O+y7tx0MYQcg+5axW2ugTVpjkjaPa1ved56b3q72E=",
+      "height": "1653274",
+      "gas_used": "3296437",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s02",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s02"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "GDWZv408K+nqCrpc40bTAxtn6pDsMeZoHlsGdEpWHR8=",
+      "height": "1653275",
+      "gas_used": "3636696",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s03",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s03"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "TUEFs9RLtAduugjWKqj5O+rqa//OgONaUEKzFzRNVTM=",
+      "height": "1653276",
+      "gas_used": "3946728",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s04",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s04"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "scB4I3Aa4xeHlUr1+CO+2gAiPMCVnKSZQI//5J0Y+Zo=",
+      "height": "1653277",
+      "gas_used": "4256752",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s05",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s05"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "3xXmjMAe6/JHWSd8bEM4DhnOitgktgP66t6iTN5qOtg=",
+      "height": "1653278",
+      "gas_used": "4566776",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s06",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s06"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "g7LddnGz8nKFlI/+dajj/u29Uv9oA5WKckaKxnEA46I=",
+      "height": "1653279",
+      "gas_used": "4876800",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s07",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s07"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "FEHWxL/2uuFdcr978AO+SsFhHTJFbk66odqzsjmi0w8=",
+      "height": "1653280",
+      "gas_used": "5186826",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s08",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s08"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "n38xhZcy6MoysL2NDihUo2mEKimeo926ZiYUzw8KSmA=",
+      "height": "1653281",
+      "gas_used": "5497088",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s09",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s09"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "IZuXrUc9RBZ0Gnq26+mpHRSliff7hUztBrFUN15rNXw=",
+      "height": "1653282",
+      "gas_used": "5807779",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s10",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s10"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "D72nomW74DYJH8iL9xQAKJz/HwxICsWYs8D9KuCQ4D4=",
+      "height": "1653283",
+      "gas_used": "6118459",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s11",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s11"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "e97XyM02y1H3fJvtoSb5X8ZW1RRjR7nkV9Gdx3/ekuQ=",
+      "height": "1653284",
+      "gas_used": "6428971",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s12",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s12"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "So1UzwZgyAcdf831yVXQD5qiWZwu55y/Ns52yLZwdRw=",
+      "height": "1653285",
+      "gas_used": "6739491",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s13",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s13"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "vxui4zvVCEwLxfV7699SC5e1VkfXZNh2nYwT+4IwDE8=",
+      "height": "1653286",
+      "gas_used": "7049813",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s14",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s14"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "kLGIg+hBfz3DwxcVN2XGbf3C1dkS8q71ATBjJjAVy0k=",
+      "height": "1653287",
+      "gas_used": "7360132",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s15",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s15"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "WvSoEjKvIPwl56nfzh1O4Pvz5b//5QrHAZvjb04fYxU=",
+      "height": "1653288",
+      "gas_used": "7670451",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s16",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s16"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "OShUoSizZWqxDnyJBz19oDPl64XV+K3bLxZ2AAGpfdg=",
+      "height": "1653289",
+      "gas_used": "7980768",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s17",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s17"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "NB+RBNBT/7ZV6qYqNk4Syc/83iIMBI20/JTuBKBwtAI=",
+      "height": "1653290",
+      "gas_used": "8291086",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s18",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s18"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "emBwY9qkwSXa3cENHCjtewvVh3rXcr0JFfGPQFfE94w=",
+      "height": "1653291",
+      "gas_used": "8601404",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s19",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s19"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "5ATanglfejmzq6BPVyLloakXefo2eLibufuKIJQ615c=",
+      "height": "1653292",
+      "gas_used": "8911722",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s20",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s20"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "EhoNELWP6/OFK0rrT0of88ZmTpPxUr+CqtntDbK5U/Q=",
+      "height": "1653293",
+      "gas_used": "9222040",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s21",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s21"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "zotSbHtveXiQvcHGe9TVq9g5bE1Wxv+DHSRxGhruL3c=",
+      "height": "1653294",
+      "gas_used": "9532359",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s22",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s22"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "SN0JxeJ94JhqAuq+CqtUf3JKXBzxCcy7VOgmyKU9vxg=",
+      "height": "1653295",
+      "gas_used": "9842678",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s23",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s23"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "odV6FxNJy9cRfP3n0wMg4huPadVVUvMwFnKwLxFE5KA=",
+      "height": "1653296",
+      "gas_used": "10152997",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s24",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s24"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "43637Ylu3wqgjZryzttw1co2ZZqfo59PmbIr1OJ9fB0=",
+      "height": "1653297",
+      "gas_used": "10463315",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s25",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s25"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "ObVa6NqdWgfElu+7aXqCLxV8LpFANn7tqyJW2RsgY8I=",
+      "height": "1653298",
+      "gas_used": "10773635",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s26",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s26"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "IhSHHNOAYRDzItwxo2xjz/ctPLjx574jZT2E20KNVuI=",
+      "height": "1653299",
+      "gas_used": "11083953",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s27",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s27"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "9l7JT6lbt1YkipTTx4E9p8Q6m70lRwuLRpTPCfE+bos=",
+      "height": "1653300",
+      "gas_used": "11394273",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s28",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s28"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "paN3gimcm8ui3QAcvX6zdDFKs8Nj3ev5OaTCP2ORW6Q=",
+      "height": "1653301",
+      "gas_used": "11704591",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s29",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s29"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "mDPSt+pq8LfT1Bn5YHUtOZ0pCIzvtrAISutpKfEPB44=",
+      "height": "1653302",
+      "gas_used": "12014924",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s30",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s30"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "N140rhft7otIpzaD0pres2ZPiPoh1rLL8VDWerPikK0=",
+      "height": "1653303",
+      "gas_used": "12325261",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s31",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s31"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "8Im1sKqz1AACEww1mNrG+reIu+WFqTW8oBwFycbKdEo=",
+      "height": "1653304",
+      "gas_used": "12635579",
+      "error": ""
+    },
+    {
+      "scenario": "register c512602-s32",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s32"
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "r7PNKnJ7C0cpStFRWMdcNBmGQf4ovqrjzikkMYXsDMo=",
+      "height": "1653305",
+      "gas_used": "12945899",
+      "error": ""
+    },
+    {
+      "scenario": "11 asset cap rejected",
+      "role": "admin",
+      "function": "RegisterAsset",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+      "args": [
+        "c512602-s99"
+      ],
+      "expected": "failure: asset limit reached",
+      "ok": true,
+      "simulated": true,
+      "tx_hash": "",
+      "height": "0",
+      "gas_used": "1899085",
+      "error": "asset limit reached errors.FmtError{format:\"asset limit reached\", args:[]interface {}(nil)}"
+    },
+    {
+      "scenario": "12 independent clearance",
+      "role": "inspector",
+      "function": "ClearRepair",
+      "package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602",
+      "args": [
+        "l296512602-s02",
+        4
+      ],
+      "expected": "success",
+      "ok": true,
+      "simulated": false,
+      "tx_hash": "RtRG2SnP0pjCJk2vIWel380LU97UezZWw+xJctLb0g0=",
+      "height": "1653306",
+      "gas_used": "4449198",
+      "error": ""
+    }
+  ],
+  "assertions": [
+    {
+      "name": "01 checked out",
+      "got": "CHECKED_OUT",
+      "want": "CHECKED_OUT",
+      "ok": true
+    },
+    {
+      "name": "01 available",
+      "got": "AVAILABLE",
+      "want": "AVAILABLE",
+      "ok": true
+    },
+    {
+      "name": "02 held",
+      "got": "HELD",
+      "want": "HELD",
+      "ok": true
+    },
+    {
+      "name": "03 repair recorded",
+      "got": "REPAIR_RECORDED",
+      "want": "REPAIR_RECORDED",
+      "ok": true
+    },
+    {
+      "name": "07 available after cleanup",
+      "got": "AVAILABLE",
+      "want": "AVAILABLE",
+      "ok": true
+    },
+    {
+      "name": "09 available after exact clearance",
+      "got": "AVAILABLE",
+      "want": "AVAILABLE",
+      "ok": true
+    },
+    {
+      "name": "11 history capped",
+      "got": 8,
+      "want": 8,
+      "ok": true
+    },
+    {
+      "name": "12 available",
+      "got": "AVAILABLE",
+      "want": "AVAILABLE",
+      "ok": true
+    },
+    {
+      "name": "12 walletless render",
+      "got": "height: 0\ndata: (\"# StopTag asset `l296512602-s02`\\n\\n- Status: **AVAILABLE**\\n- Revision: `5`\\n- Updated: `2026-12-05T23:23:32Z` at height `1653306`\\n- Fault code: `11`\\n- Repair revision: `4`\\n- Repair code: `21`\\n- Repair attested by: `g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e`\\n- Cleared repair revision: `4`\\n- Clearance attested by: `g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2`\\n\\n## Recent transitions\\n\\n| Revision | Transition | Actor | Height | Timestamp | Fault | Repair |\\n|---:|---|---|---:|---|---:|---:|\\n| 5 | repair-cleared | `g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2` | 1653306 | 2026-12-05T23:23:32Z | 0 | 21 |\\n| 4 | repair-recorded | `g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e` | 1653214 | 2026-12-05T23:17:50Z | 0 | 21 |\\n| 3 | fault-returned | `g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s` | 1653213 | 2026-12-05T23:17:47Z | 11 | 0 |\\n| 2 | issued | `g1lme3l869974txn3p6hx50k5vkd0daeu7knnygm` | 1653212 | 2026-12-05T23:17:44Z | 0 | 0 |\\n| 1 | registered | `g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77` | 1653211 | 2026-12-05T23:17:36Z | 0 | 0 |\\n\" string)\n",
+      "want": [
+        "repair-recorded",
+        "repair-cleared",
+        "g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2",
+        "AVAILABLE",
+        "Cleared repair revision"
+      ],
+      "missing": [],
+      "ok": true
+    },
+    {
+      "name": "12 index asset link",
+      "got": "2-s01) |\\n| `l296512602-s02` | AVAILABLE | 5 | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s02) |\\n| `l296512602-s04` | AVAILABLE | 3 | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s04) |\\n| `l296512602-s05` | AVAILABLE | 4 | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s05) |\\n| `l296512602-s08` | AVAILABLE | 3 | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s08) |\\n| `l296512602-s09` | AVAILABLE | 6 | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s09) |\\n| `l296512602-s10` | AVAILABLE | 3 | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s10) |\\n| `l296512602-s11` | AVAILABLE | 28 | [status](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s11) |\\n\\n## Roles\\n\\n- Admin: `g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77`\\n- Desk: `g1lme3l869974txn3p6hx50k5vkd0daeu7knnygm`\\n- Maintainer: `g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e`\\n- Inspector: `g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2`\\n\" string)\n",
+      "want": [
+        "](/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s02)"
+      ],
+      "missing": [],
+      "ok": true
+    }
+  ],
+  "capacity_package": "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagcap96512602",
+  "result": {
+    "status": "pass",
+    "steps_total": 104,
+    "steps_passed": 104,
+    "assertions_total": 10,
+    "assertions_passed": 10,
+    "fatal_error": ""
+  }
+}
