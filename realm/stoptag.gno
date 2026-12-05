@@ -152,7 +152,8 @@ func Register(cur realm, label string) uint64 {
 // it (Day 3).
 //
 // Must, in order: reject an invalid label or borrower address
-// (ErrInvalidLabel, ErrInvalidAddress); reject an unknown label
+// (ErrInvalidLabel, ErrInvalidAddress; store the borrower as returned by
+// canonicalAddress so Return can match the signer); reject an unknown label
 // (ErrUnknownAsset); reject rev != asset.Rev (ErrStaleRevision), which also
 // refuses a replayed or out-of-date issue; reject any status but AVAILABLE
 // (ErrInvalidTransition), which refuses a double issue and checkout in both

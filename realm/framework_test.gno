@@ -180,6 +180,30 @@ func TestRoles_GrantRejections(cur realm, t *testing.T) {
 	uassert.Equal(t, 3, len(staff))
 }
 
+func TestRoles_UppercaseAddressIsCanonical(cur realm, t *testing.T) {
+	resetState()
+	upper := address(strings.ToUpper(tDesk.String()))
+	urequire.True(t, upper.IsValid(), "bech32 accepts the all-uppercase spelling")
+
+	testing.SetRealm(testing.NewUserRealm(tAdmin))
+	GrantRole(cross(cur), upper, "desk")
+	uassert.Equal(t, "desk", RolesOf(tDesk), "the grant applies to the signer's lowercase address")
+	uassert.Equal(t, "desk", RolesOf(upper))
+	uassert.Equal(t, tDesk.String(), staff[0].Addr.String(), "stored in canonical form")
+
+	testing.SetRealm(testing.NewUserRealm(tAdmin))
+	RevokeRole(cross(cur), upper, "desk")
+	uassert.Equal(t, "", RolesOf(tDesk), "revoking by the uppercase spelling removes the grant")
+	uassert.Equal(t, 0, len(staff))
+
+	mixed := address("G" + tDesk.String()[1:])
+	testing.SetRealm(testing.NewUserRealm(tAdmin))
+	uassert.AbortsWithMessage(t, cur, ErrInvalidAddress.Error(), func() {
+		GrantRole(cross(cur), mixed, "desk")
+	})
+	uassert.Equal(t, "", RolesOf(mixed))
+}
+
 func TestRoles_StaffLimit(cur realm, t *testing.T) {
 	resetState()
 	for i := 0; i < MaxStaff; i++ {

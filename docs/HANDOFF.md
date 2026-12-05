@@ -14,7 +14,7 @@ This note is for whoever implements StopTag after the framework stage. It says w
   - every error the realm returns (`errors.gno`);
   - `validLabel`, lookups, the read-only queries, the event schema and the seven lifecycle entry points with final signatures and doc comments (`stoptag.gno`);
   - `Render` for the index, asset pages and not-found (`render.gno`).
-- **Tests.** 15 framework tests pass. 17 acceptance, gas and hardening stubs skip, each with its steps and expected errors written out.
+- **Tests.** 16 framework tests pass. 17 acceptance, gas and hardening stubs skip, each with its steps and expected errors written out.
 - **CI.** `build`, `test`, `fmt` and `audit` run on every pull request.
 - **Verified end to end** on a local gnodev chain with gnokey: role grants work, every lifecycle call fails closed with the expected error, and the index and asset pages render. The Onyx deploy was simulated, never broadcast.
 

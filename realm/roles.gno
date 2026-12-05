@@ -117,7 +117,8 @@ func requireRole(addr address, role Role) {
 	}
 }
 
-// staffIndex returns the position of addr in staff, or -1.
+// staffIndex returns the position of addr in staff, or -1. addr must be
+// canonical (see canonicalAddress).
 func staffIndex(addr address) int {
 	for i, m := range staff {
 		if m.Addr == addr {
@@ -125,6 +126,20 @@ func staffIndex(addr address) int {
 		}
 	}
 	return -1
+}
+
+// canonicalAddress returns addr in the lowercase bech32 form that signer
+// addresses always have, and false when addr is not a valid address. Bech32
+// also accepts the all-uppercase spelling of the same address; stored as
+// given, that spelling would never match its signer, so a grant would not
+// take effect and a revoke would silently miss. Normalize every address
+// argument with it before storing or comparing (GrantRole, RevokeRole, and
+// Issue's borrower).
+func canonicalAddress(addr address) (address, bool) {
+	if !addr.IsValid() {
+		return "", false
+	}
+	return address(strings.ToLower(addr.String())), true
 }
 
 // GrantRole gives addr one staff role: "desk", "maintainer" or "inspector".
@@ -137,7 +152,8 @@ func GrantRole(cur realm, addr address, role string) {
 	if !ok {
 		panic(ErrInvalidRole)
 	}
-	if !addr.IsValid() {
+	addr, ok = canonicalAddress(addr)
+	if !ok {
 		panic(ErrInvalidAddress)
 	}
 	if i := staffIndex(addr); i >= 0 {
@@ -161,7 +177,8 @@ func RevokeRole(cur realm, addr address, role string) {
 	if !ok {
 		panic(ErrInvalidRole)
 	}
-	if !addr.IsValid() {
+	addr, ok = canonicalAddress(addr)
+	if !ok {
 		panic(ErrInvalidAddress)
 	}
 	i := staffIndex(addr)
@@ -174,8 +191,13 @@ func RevokeRole(cur realm, addr address, role string) {
 	}
 }
 
-// RolesOf returns the roles addr holds, comma-separated ("" for none).
-// Read-only: query it with vm/qeval, no transaction needed.
+// RolesOf returns the roles addr holds, comma-separated ("" for none or for
+// an invalid address). Read-only: query it with vm/qeval, no transaction
+// needed.
 func RolesOf(addr address) string {
+	addr, ok := canonicalAddress(addr)
+	if !ok {
+		return ""
+	}
 	return rolesOf(addr).String()
 }

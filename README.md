@@ -46,7 +46,7 @@ This repository is the **framework stage**: the realm compiles, its rules are wr
 | `Register`, `Issue`, `Return`, `ReportFault`, `Hold`, `RecordRepair`, `ClearRepair` | 🟡 **Declared, fail closed** | Each runs its caller and role checks, then rejects with `stoptag: not implemented yet`. |
 | Read-only queries | 🟢 **Implemented** | `StatusOf`, `RevisionOf`, `Labels`, `RolesOf`, no wallet needed. |
 | `Render` | 🟢 **Implemented for current state** | Index, per-asset status page and not-found page. |
-| Framework tests | 🟢 **15 passing** | [`framework_test.gno`](realm/framework_test.gno). |
+| Framework tests | 🟢 **16 passing** | [`framework_test.gno`](realm/framework_test.gno). |
 | Acceptance tests | 🟡 **17 named stubs, skipped** | 12 required scenarios, 2 gas measurements, 3 hardening checks in [`acceptance_test.gno`](realm/acceptance_test.gno). |
 | Role wallets on onyx-1 | 🟢 **4 funded** | 50 GNOT each from the Onyx agent faucet, balances confirmed on chain. |
 | Onyx deployment | ⚪ **Not deployed** | The deploy was simulated only; the release candidate ships on Day 8. |
@@ -101,6 +101,7 @@ Any other pair of action and status is rejected. `Issue` is allowed only from `A
 
 - Roles come from the signer: `cur.Previous().Address()` on a direct user call. A call relayed by another realm is rejected (`stoptag: caller must be a user account, not a realm`), and no function takes the caller's address as an argument.
 - One address may hold several roles. The signer who recorded a repair still cannot clear it, even with the inspector role.
+- Address arguments are stored in canonical lowercase bech32, so the all-uppercase spelling of an address grants or revokes the same signer.
 - At most `MaxStaff` (16) addresses hold staff roles.
 
 ---
@@ -158,7 +159,7 @@ make toolchain                      # gno, gnokey, gnodev, gnoweb + GNOROOT (scr
 export GNOROOT="$HOME/.gno/src/gno-v1.8.1-rc.1" PATH="$HOME/.gno/bin:$PATH"
 
 make check                          # fmt-check, lint, test, audit: what CI runs
-make test                           # 15 PASS, 17 SKIP (acceptance stubs) today
+make test                           # 16 PASS, 17 SKIP (acceptance stubs) today
 ```
 
 The release binaries do not embed the standard library, so `gno test`, `gno lint` and `gnodev` need `GNOROOT` pointing at the source tree of the same tag; `make toolchain` clones it and the Makefile sets it.
