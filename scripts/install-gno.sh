@@ -41,8 +41,9 @@ if [ "$got" != "$INSTALLER_SHA256" ]; then
 	echo "install-gno: installer sha256 mismatch: want $INSTALLER_SHA256, got $got" >&2
 	exit 1
 fi
-sh "$installer" --version "$GNO_VERSION" --dir "$BIN_DIR"
 
+# GNOROOT first: a rejected source tree must stop the setup before any binary
+# in BIN_DIR changes, so the binaries and GNOROOT are only ever updated as a pair.
 if [ ! -d "$SRC_DIR" ]; then
 	mkdir -p "$(dirname "$SRC_DIR")"
 	git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$GNO_VERSION" \
@@ -54,5 +55,12 @@ if [ "$head" != "$GNO_COMMIT" ] || [ ! -d "$SRC_DIR/gnovm/stdlibs" ]; then
 	exit 1
 fi
 
-echo "install-gno: $("$BIN_DIR/gno" version)"
+sh "$installer" --version "$GNO_VERSION" --dir "$BIN_DIR"
+installed="$("$BIN_DIR/gno" version)"
+if [ "$installed" != "gno version: $GNO_VERSION" ]; then
+	echo "install-gno: $BIN_DIR/gno reports \"$installed\", want $GNO_VERSION" >&2
+	exit 1
+fi
+
+echo "install-gno: $installed, GNOROOT at $GNO_COMMIT"
 echo "install-gno: export GNOROOT=\"$SRC_DIR\" PATH=\"$BIN_DIR:\$PATH\""
