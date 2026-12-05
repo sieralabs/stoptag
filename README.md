@@ -162,7 +162,7 @@ make check                          # fmt-check, lint, test, audit: what CI runs
 make test                           # 16 PASS, 17 SKIP (acceptance stubs) today
 ```
 
-The release binaries do not embed the standard library, so `gno test`, `gno lint` and `gnodev` need `GNOROOT` pointing at the source tree of the same tag; `make toolchain` clones it and the Makefile sets it.
+The release binaries do not embed the standard library, so `gno test`, `gno lint` and `gnodev` need `GNOROOT` pointing at the source tree of the same tag; `make toolchain` clones it and the Makefile sets it. Every gno target first runs `make toolchain-check`, which works offline and refuses a `gno` binary of another version, or a `GNOROOT` that is not an unmodified checkout of the pinned commit.
 
 Start a local chain with gnoweb on <http://127.0.0.1:8888>, then call the realm from another terminal. `gnodev` prefunds every key in your local gnokey keybase.
 

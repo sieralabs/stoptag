@@ -15,7 +15,7 @@ ONYX_CHAIN := onyx-1
 KEY        ?= stoptag-admin
 
 .DEFAULT_GOAL := help
-.PHONY: help toolchain fmt fmt-check lint test gas audit check dev onyx-status onyx-simulate-deploy
+.PHONY: help toolchain toolchain-check fmt fmt-check lint test gas audit check dev onyx-status onyx-simulate-deploy
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
@@ -23,27 +23,30 @@ help: ## List targets
 toolchain: ## Install gno, gnokey, gnodev, gnoweb and GNOROOT, pinned to GNO_VERSION
 	GNO_VERSION=$(GNO_VERSION) GNO_DIR=$(GNO_DIR) sh scripts/install-gno.sh
 
-fmt: ## Format the realm sources in place
+toolchain-check: ## Verify offline that gno and GNOROOT match the pinned release (run by every gno target)
+	@GNO_VERSION=$(GNO_VERSION) GNO_DIR=$(GNO_DIR) sh scripts/install-gno.sh --check
+
+fmt: toolchain-check ## Format the realm sources in place
 	gno fmt -w $(REALM)/...
 
-fmt-check: ## Fail if a realm source is not formatted
+fmt-check: toolchain-check ## Fail if a realm source is not formatted
 	gno fmt -diff $(REALM)/...
 
-lint: ## Type-check and lint the realm (the chain re-checks types when it enables the package)
+lint: toolchain-check ## Type-check and lint the realm (the chain re-checks types when it enables the package)
 	gno lint $(REALM)/...
 
-test: ## Run the tests; acceptance stubs report SKIP until implemented
+test: toolchain-check ## Run the tests; acceptance stubs report SKIP until implemented
 	gno test -v $(REALM)/...
 
-gas: ## Print gas, memory and CPU metrics of the TestGas_* tests
+gas: toolchain-check ## Print gas, memory and CPU metrics of the TestGas_* tests
 	gno test -v -print-runtime-metrics -run TestGas $(REALM)/...
 
-audit: ## Check production imports and scan the git history for secrets
+audit: toolchain-check ## Check production imports and scan the git history for secrets
 	sh scripts/audit.sh
 
 check: fmt-check lint test audit ## Run everything CI runs
 
-dev: ## Local chain + gnoweb on http://127.0.0.1:8888 with the realm loaded
+dev: toolchain-check ## Local chain + gnoweb on http://127.0.0.1:8888 with the realm loaded
 	gnodev local $(REALM)
 
 onyx-status: ## Print the onyx-1 chain id, latest height and block time

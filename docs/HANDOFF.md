@@ -4,7 +4,7 @@ This note is for whoever implements StopTag after the framework stage. It says w
 
 ## Done (Day 1 and Day 2)
 
-- **Toolchain.** `gno`, `gnokey`, `gnodev` and `gnoweb` v1.8.1-rc.1, the release onyx-1 runs, plus a `GNOROOT` clone of the same tag. `make toolchain` reproduces it. If Onyx upgrades (check its `UPGRADES.md`), change `GNO_VERSION`, `INSTALLER_SHA256` and `GNO_COMMIT` in `scripts/install-gno.sh`, `GNO_VERSION` in the `Makefile`, and `GNO_VERSION` in `.github/workflows/ci.yml`, together. The installer refuses a `GNOROOT` that is not at `GNO_COMMIT`.
+- **Toolchain.** `gno`, `gnokey`, `gnodev` and `gnoweb` v1.8.1-rc.1, the release onyx-1 runs, plus a `GNOROOT` clone of the same tag. `make toolchain` reproduces it. If Onyx upgrades (check its `UPGRADES.md`), change `GNO_VERSION`, `INSTALLER_SHA256` and `GNO_COMMIT` in `scripts/install-gno.sh`, `GNO_VERSION` in the `Makefile`, and `GNO_VERSION` in `.github/workflows/ci.yml`, together. The installer refuses a `GNOROOT` that is not at `GNO_COMMIT`, and every gno `make` target re-checks offline that the `gno` binary and an unmodified `GNOROOT` match the pin (`make toolchain-check`).
 - **Chain.** onyx-1 checked: RPC live, gas price 1 ugnot per 1,000 gas, storage 100 ugnot per byte, `code_submission_policy` inert.
 - **Wallets.** `stoptag-admin` (admin + desk, deployer), `stoptag-borrower`, `stoptag-maintainer` and `stoptag-inspector`, funded with 50 GNOT each from the agent faucet. Addresses are in the README.
 - **Realm skeleton** in `realm/`:
