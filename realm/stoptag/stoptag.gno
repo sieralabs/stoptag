@@ -207,6 +207,11 @@ func placeHoldCore(caller address, assetID string, expectedRevision int, faultCo
 
 	a.Status = statusHeld
 	a.FaultCode = faultCode
+	a.RepairCode = 0
+	a.RepairRevision = 0
+	a.Repairer = ""
+	a.ClearedRevision = 0
+	a.ClearedBy = ""
 	advance(a, caller, "held", faultCode, 0)
 }
 
@@ -254,6 +259,8 @@ func recordRepairCore(caller address, assetID string, expectedRevision int, repa
 
 	a.Status = statusRepairRecorded
 	a.RepairCode = repairCode
+	a.ClearedRevision = 0
+	a.ClearedBy = ""
 	advance(a, caller, "repair-recorded", 0, repairCode)
 	a.RepairRevision = a.Revision
 	a.Repairer = caller
