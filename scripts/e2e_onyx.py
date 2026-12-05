@@ -50,12 +50,20 @@ evidence = {
 }
 
 
+def as_text(value):
+    if value is None:
+        return ""
+    if isinstance(value, bytes):
+        return value.decode(errors="replace")
+    return value
+
+
 def run(cmd, input_text=None, timeout=90):
     try:
         p = subprocess.run(cmd, input=input_text, text=True, capture_output=True, timeout=timeout)
         return p.returncode, p.stdout + p.stderr
     except subprocess.TimeoutExpired as exc:
-        out = (exc.stdout or "") + (exc.stderr or "")
+        out = as_text(exc.stdout) + as_text(exc.stderr)
         return 124, out + "\ncommand timed out"
 
 
