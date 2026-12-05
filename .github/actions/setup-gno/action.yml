@@ -1,11 +1,17 @@
 name: Set up Gno
 description: Install the Gno toolchain and GNOROOT pinned to the release onyx-1 runs (scripts/install-gno.sh).
+inputs:
+  gno-version:
+    description: Gno release tag to install; must match the network the realm targets.
+    required: false
+    default: v1.8.1-rc.1
 runs:
   using: composite
   steps:
     - name: Install gno, gnokey, gnodev, gnoweb and GNOROOT
       shell: bash
       env:
+        GNO_VERSION: ${{ inputs.gno-version }}
         # Authenticates the installer's GitHub API calls (release metadata only).
         GITHUB_TOKEN: ${{ github.token }}
       run: |

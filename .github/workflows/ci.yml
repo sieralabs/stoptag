@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-gno
+        with:
+          gno-version: ${{ env.GNO_VERSION }}
       - name: Type-check and lint the realm
         run: make lint
 
@@ -34,6 +36,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-gno
+        with:
+          gno-version: ${{ env.GNO_VERSION }}
       - name: Run tests
         run: make test
 
@@ -43,6 +47,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-gno
+        with:
+          gno-version: ${{ env.GNO_VERSION }}
       - name: Check formatting
         run: make fmt-check
 
@@ -54,6 +60,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-gno
+        with:
+          gno-version: ${{ env.GNO_VERSION }}
       - name: Install gitleaks
         run: |
           curl -fsSL -o /tmp/gitleaks.tgz \
