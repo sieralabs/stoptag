@@ -16,7 +16,10 @@ reviews:
         statemachine.gno, input validation, and whether any write happens before a check.
     - path: "realm/**/*_test.gno"
       instructions: |
-        `testing.SetRealm` patches the frame that calls it, so it must be called in the same
-        function as the cross-call. Acceptance stubs skip on purpose until their entry points
-        are implemented; check that their documented expectations match the doc comments
-        in stoptag.gno.
+        `testing.SetRealm` patches the frame that calls it, including that frame's `cur`.
+        It must be called in the test function that owns `cur`, before the cross-call; a
+        callback defined in that test (for example the one passed to
+        `uassert.AbortsWithMessage`) may make the cross-call with that `cur`. Calling it
+        inside a helper or inside the callback has no effect on the call. Acceptance stubs
+        skip on purpose until their entry points are implemented; check that their
+        documented expectations match the doc comments in stoptag.gno.

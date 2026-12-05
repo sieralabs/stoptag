@@ -4,7 +4,7 @@ This note is for whoever implements StopTag after the framework stage. It says w
 
 ## Done (Day 1 and Day 2)
 
-- **Toolchain.** `gno`, `gnokey`, `gnodev` and `gnoweb` v1.8.1-rc.1, the release onyx-1 runs, plus a `GNOROOT` clone of the same tag. `make toolchain` reproduces it. Bump `GNO_VERSION` and `INSTALLER_SHA256` in `scripts/install-gno.sh`, the `Makefile` and `.github/workflows/ci.yml` together if Onyx upgrades (check its `UPGRADES.md`).
+- **Toolchain.** `gno`, `gnokey`, `gnodev` and `gnoweb` v1.8.1-rc.1, the release onyx-1 runs, plus a `GNOROOT` clone of the same tag. `make toolchain` reproduces it. If Onyx upgrades (check its `UPGRADES.md`), change `GNO_VERSION`, `INSTALLER_SHA256` and `GNO_COMMIT` in `scripts/install-gno.sh`, `GNO_VERSION` in the `Makefile`, and `GNO_VERSION` in `.github/workflows/ci.yml`, together. The installer refuses a `GNOROOT` that is not at `GNO_COMMIT`.
 - **Chain.** onyx-1 checked: RPC live, gas price 1 ugnot per 1,000 gas, storage 100 ugnot per byte, `code_submission_policy` inert.
 - **Wallets.** `stoptag-admin` (admin + desk, deployer), `stoptag-borrower`, `stoptag-maintainer` and `stoptag-inspector`, funded with 50 GNOT each from the agent faucet. Addresses are in the README.
 - **Realm skeleton** in `realm/`:
@@ -43,11 +43,11 @@ Each step ends with `make check` green. Take each entry point's contract from it
 
 ## Traps found while building the skeleton
 
-- **`testing.SetRealm` patches the frame that calls it.** Call it in the same function that makes the cross-call. A wrapper such as `asUser(addr)` silently has no effect, and the call arrives from the test realm instead (`caller must be a user account`).
+- **`testing.SetRealm` patches the frame that calls it**, including that frame's `cur`. Call it in the test function that owns `cur`, before the cross-call; a callback defined there (the one passed to `uassert.AbortsWithMessage`) may make the cross-call. Called from a wrapper helper such as `asUser(addr)`, or from inside the callback, it patches the wrong frame, and the call arrives from the test realm instead (`caller must be a user account`).
 - **In unit tests an abort does not roll back.** `uassert.AbortsWithMessage` catches the panic with `revive`, which does not discard writes made before the panic. Validate everything first, then write. `TestHardening_RejectedCallsLeaveStateUnchanged` exists to catch violations.
 - **Use `AbortsWithMessage` for cross-calls** (`F(cross(cur), ...)`) and `PanicsWithMessage` for plain calls (`StatusOf`). Messages are the `Err*` values in `errors.gno`.
 - **Caller identity is `cur.Previous()`.** Do not import `chain/runtime/unsafe` in the realm, and never take the caller's address as an argument.
-- **The admin is a constant** (`adminAddress`), and the package path is that address's namespace. If you deploy from another key, change `gnomod.toml`, `pkgPath` (`TestPkgPathMatchesModule` fails until they match) and `adminAddress` together.
+- **The admin is a constant** (`adminAddress`), and the package path is that address's namespace. To deploy from another key, change all of these together: `module` in `realm/gnomod.toml`, `pkgPath` in `realm/stoptag.gno` (`TestPkgPathMatchesModule` fails until both match), `adminAddress` in `realm/roles.gno`, `PKGPATH` in the `Makefile` (and pass `KEY=<name>` to its Onyx targets), and the `PKG=` lines and package paths in the README. `grep -rn g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` lists every place.
 - **Onyx parks new packages.** After `addpkg`, `vm/qpkgmeta_json` reads `inert` until the approver enables it; ask in the Gno Discord if it stays inert for more than a minute. `maketx run` is restricted to one governance account on Onyx, so script nothing with `run`; use `maketx call`.
 - **Gas sizing.** The deploy simulated at 76,055,090 gas with tests (46,122,685 without) and locked 74,185 bytes (about 7.4 GNOT) on a local chain. `GrantRole` used 3.6M to 4.0M gas locally. Simulate before every broadcast.
 - **Render runs as a query.** It is capped by the node's query gas (3,000,000,000 by default). Measure `Render` with every list full (`TestGas_LimitSizedInputs`).

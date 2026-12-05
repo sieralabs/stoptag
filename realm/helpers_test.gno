@@ -8,11 +8,17 @@ import (
 
 // Test helpers.
 //
-// testing.SetRealm patches the frame that calls it. Call it in the same
-// function that makes the cross-call, never through a wrapper helper:
+// testing.SetRealm patches the frame that calls it, including that frame's
+// cur. Call it in the test function that owns cur, before the cross-call;
+// a callback defined in the test, such as the one passed to
+// uassert.AbortsWithMessage, may then make the cross-call with that cur.
+// Called inside a helper or inside the callback, it patches that inner frame
+// instead, and the call arrives from the test realm:
 //
 //	testing.SetRealm(testing.NewUserRealm(tDesk))
-//	Issue(cross(cur), testLabel, 1, tBorrower)
+//	uassert.AbortsWithMessage(t, cur, ErrNotAdmin.Error(), func() {
+//		GrantRole(cross(cur), tStranger, "desk")
+//	})
 
 // Synthetic unit-test wallets. The real Onyx role wallets are listed in README.md.
 var (

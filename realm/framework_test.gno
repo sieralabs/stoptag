@@ -287,7 +287,7 @@ func TestRender_Index(cur realm, t *testing.T) {
 	grantStandardRoles(cur)
 	seedAsset(&Asset{Label: testLabel, Status: StatusRepairRecorded, Rev: 5, Repair: &RepairRevision{Rev: 5}})
 	out = Render("")
-	uassert.True(t, strings.Contains(out, "[AV-TRIPOD-01](/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag:asset/AV-TRIPOD-01)"), out)
+	uassert.True(t, strings.Contains(out, "[AV-TRIPOD-01]("+strings.TrimPrefix(pkgPath, "gno.land")+":asset/AV-TRIPOD-01)"), out)
 	uassert.True(t, strings.Contains(out, "🟡 **REPAIR_RECORDED**"))
 	uassert.True(t, strings.Contains(out, "repair rev 5 waits for an independent inspector"))
 	uassert.True(t, strings.Contains(out, "| `"+tInspector.String()+"` | inspector |"))
