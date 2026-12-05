@@ -2,17 +2,19 @@
 import json
 import os
 import re
+import shutil
 import subprocess
-import sys
+import tempfile
 import time
 from pathlib import Path
 
-PKG = "gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag"
 RPC = "https://rpc.onyx.testnets.gno.land:443"
 CHAIN = "onyx-1"
 HOME = os.path.expanduser("~/.stoptag-keys")
 GAS_WANTED = "30000000"
 GAS_FEE = "30000ugnot"
+DEPLOY_GAS_WANTED = "35000000"
+DEPLOY_GAS_FEE = "35000ugnot"
 MAX_DEPOSIT = "1500000ugnot"
 KEYS = {
     "admin": "lane2_admin",
@@ -32,19 +34,60 @@ ADDR = {
 password = os.environ.get("STOPTAG_KEY_PASSWORD")
 if not password:
     raise SystemExit("set STOPTAG_KEY_PASSWORD")
+
 run_id = str(int(time.time()))
 prefix = ("l2" + run_id[-8:])[:10]
 root = Path(__file__).resolve().parents[1]
-evidence = {"run_id": run_id, "package": PKG, "chain_id": CHAIN, "rpc": RPC, "steps": [], "assertions": []}
+target_override = os.environ.get("STOPTAG_PKG", "")
+PKG = target_override or f"gno.land/r/{ADDR['admin']}/stoptagdemo{run_id[-8:]}"
+evidence = {
+    "run_id": run_id,
+    "package": PKG,
+    "chain_id": CHAIN,
+    "rpc": RPC,
+    "steps": [],
+    "assertions": [],
+}
+
 
 def run(cmd, input_text=None, timeout=90):
-    p = subprocess.run(cmd, input=input_text, text=True, capture_output=True, timeout=timeout)
-    return p.returncode, p.stdout + p.stderr
+    try:
+        p = subprocess.run(cmd, input=input_text, text=True, capture_output=True, timeout=timeout)
+        return p.returncode, p.stdout + p.stderr
+    except subprocess.TimeoutExpired as exc:
+        out = (exc.stdout or "") + (exc.stderr or "")
+        return 124, out + "\ncommand timed out"
 
-def tx(role, func, args, expect=True, note="", simulate=False):
+
+def parse_tx_output(out):
+    ok = bool(re.search(r"^OK!$", out, re.M))
+    txh = (re.search(r"TX HASH:[ \t]*(\S+)", out) or [None, ""])[1]
+    height = (re.search(r"HEIGHT:[ \t]*(\d+)", out) or [None, ""])[1]
+    gas = (re.search(r"GAS USED:[ \t]*(\d+)", out) or [None, ""])[1]
+    err = ""
+    if "--= Error =--" in out:
+        data = re.findall(r"^\s*Data:\s*(.+)$", out, re.M)
+        err = " ".join(x.strip() for x in data)[:500]
+        if not err:
+            err = out[-500:]
+    return ok, txh, height, gas, err
+
+
+def append_step(item, passed):
+    evidence["steps"].append(item)
+    print(("PASS" if passed else "FAIL"), item["scenario"], item["role"], item["function"], item["tx_hash"] or item["error"][:100], flush=True)
+    if not passed:
+        dump()
+        raise SystemExit("step failed: " + json.dumps(item))
+
+
+def tx(role, func, args, expect=True, note="", simulate=False, pkg=None, expected_error=None):
+    if not expect and not expected_error:
+        raise ValueError("negative scenarios require expected_error")
+    target = pkg or PKG
     cmd = [
         "gnokey", "maketx", "call", KEYS[role], "-home", HOME,
-        "-insecure-password-stdin", "-pkgpath", PKG, "-func", func,
+        "-insecure-password-stdin", "-pkgpath", target, "-func", func,
     ]
     for arg in args:
         cmd += ["-args", str(arg)]
@@ -55,50 +98,87 @@ def tx(role, func, args, expect=True, note="", simulate=False):
     if simulate:
         cmd += ["-simulate", "only"]
     rc, out = run(cmd, password + "\n")
-    ok = "\nOK!" in out or out.startswith("OK!") or "\n\nOK!" in out
-    txh = (re.search(r"TX HASH:[ \t]*(\S+)", out) or [None, ""])[1]
-    height = (re.search(r"HEIGHT:[ \t]*(\d+)", out) or [None, ""])[1]
-    gas = (re.search(r"GAS USED:[ \t]*(\d+)", out) or [None, ""])[1]
-    err = ""
-    if "--= Error =--" in out:
-        lines = out.splitlines()
-        err = " ".join(x.strip() for x in lines if x.startswith(("Data:", "Msg Traces:")))[:500]
-        if not err:
-            err = out[-500:]
-    passed = ok if expect else (not ok and ("Error" in out or "panic" in out or "--=" in out))
-    item = {"scenario": note, "role": role, "function": func, "args": args, "expected": "success" if expect else "failure", "ok": passed, "simulated": simulate, "tx_hash": txh, "height": height, "gas_used": gas, "error": err}
-    evidence["steps"].append(item)
-    print(("PASS" if passed else "FAIL"), note, role, func, txh or err[:100], flush=True)
-    if not passed:
-        dump()
-        raise SystemExit("step failed: " + json.dumps(item))
+    ok, txh, height, gas, err = parse_tx_output(out)
+    if expect:
+        passed = ok
+    else:
+        passed = not ok and expected_error in out
+    item = {
+        "scenario": note,
+        "role": role,
+        "function": func,
+        "package": target,
+        "args": args,
+        "expected": "success" if expect else "failure: " + expected_error,
+        "ok": passed,
+        "simulated": simulate,
+        "tx_hash": txh if ok else "",
+        "height": height,
+        "gas_used": gas,
+        "error": err,
+    }
+    append_step(item, passed)
     return item
 
-def qeval(expr):
-    rc, out = run(["gnokey", "query", "vm/qeval", "--data", f"{PKG}.{expr}", "--remote", RPC], timeout=30)
+
+def deploy_package(pkg, note):
+    with tempfile.TemporaryDirectory(prefix="stoptag-deploy-") as tmp:
+        tmpath = Path(tmp)
+        shutil.copy(root / "realm" / "stoptag" / "stoptag.gno", tmpath / "stoptag.gno")
+        (tmpath / "gnomod.toml").write_text(f'module = "{pkg}"\ngno = "0.9"\n')
+        cmd = [
+            "gnokey", "maketx", "addpkg", KEYS["admin"], "-home", HOME,
+            "-insecure-password-stdin", "-pkgdir", tmp, "-pkgpath", pkg,
+            "-gas-fee", DEPLOY_GAS_FEE, "-gas-wanted", DEPLOY_GAS_WANTED,
+            "-max-deposit", MAX_DEPOSIT, "-chainid", CHAIN, "-remote", RPC,
+        ]
+        rc, out = run(cmd, password + "\n", timeout=150)
+    ok, txh, height, gas, err = parse_tx_output(out)
+    item = {
+        "scenario": note,
+        "role": "admin",
+        "function": "AddPackage",
+        "package": pkg,
+        "args": [pkg],
+        "expected": "success",
+        "ok": ok,
+        "simulated": False,
+        "tx_hash": txh if ok else "",
+        "height": height,
+        "gas_used": gas,
+        "error": err,
+    }
+    append_step(item, ok)
+    return item
+
+
+def qeval(expr, pkg=None):
+    target = pkg or PKG
+    rc, out = run(["gnokey", "query", "vm/qeval", "--data", f"{target}.{expr}", "--remote", RPC], timeout=30)
     if rc != 0:
         raise SystemExit("qeval failed: " + out[-500:])
     return out
 
-def qrender(path):
-    rc, out = run(["gnokey", "query", "vm/qeval", "--data", f'{PKG}.Render("{path}")', "--remote", RPC], timeout=30)
-    if rc != 0:
-        raise SystemExit("qrender failed: " + out[-500:])
-    return out
 
-def revision(asset):
-    out = qeval(f'GetAssetRevision("{asset}")')
+def qrender(path, pkg=None):
+    return qeval(f'Render("{path}")', pkg=pkg)
+
+
+def revision(asset, pkg=None):
+    out = qeval(f'GetAssetRevision("{asset}")', pkg=pkg)
     m = re.search(r"\((\d+) int\)", out)
     if not m:
         raise SystemExit("revision parse failed: " + out)
     return int(m.group(1))
 
-def status(asset):
-    out = qeval(f'GetAssetStatus("{asset}")')
+
+def status(asset, pkg=None):
+    out = qeval(f'GetAssetStatus("{asset}")', pkg=pkg)
     m = re.search(r'\("([^"]+)" string\)', out)
     if not m:
         raise SystemExit("status parse failed: " + out)
     return m.group(1)
+
 
 def assert_eq(name, got, want):
     ok = got == want
@@ -108,17 +188,41 @@ def assert_eq(name, got, want):
         dump()
         raise SystemExit("assertion failed: " + name)
 
-def register(asset):
-    tx("admin", "RegisterAsset", [asset], note=f"register {asset}")
+
+def assert_contains(name, text, needles):
+    missing = [x for x in needles if x not in text]
+    ok = not missing
+    evidence["assertions"].append({"name": name, "got": text[-1200:], "want": needles, "missing": missing, "ok": ok})
+    print(("PASS" if ok else "FAIL"), name, flush=True)
+    if not ok:
+        dump()
+        raise SystemExit("assertion failed: " + name)
+
+
+def register(asset, pkg=None):
+    tx("admin", "RegisterAsset", [asset], note=f"register {asset}", pkg=pkg)
+
 
 def dump():
     outj = root / "evidence" / f"onyx-e2e-{run_id}.json"
     outj.write_text(json.dumps(evidence, indent=2) + "\n")
 
+
 def aid(n):
     return f"{prefix}-s{n:02d}"
 
+
+def capaid(n):
+    return f"c{run_id[-6:]}-s{n:02d}"
+
+
+fatal_error = None
 try:
+    if not target_override or os.environ.get("STOPTAG_DEPLOY") == "1":
+        deploy_package(PKG, "00 deploy target realm")
+    if not target_override or os.environ.get("STOPTAG_INITIALIZE") == "1" or os.environ.get("STOPTAG_DEPLOY") == "1":
+        tx("admin", "Initialize", [ADDR["desk"], ADDR["maintainer"], ADDR["inspector"]], note="00 initialize target roles")
+
     # 1 normal issue/return
     a = aid(1); register(a)
     tx("desk", "IssueAsset", [a, ADDR["borrower"], revision(a)], note="01 normal issue")
@@ -131,38 +235,44 @@ try:
     tx("desk", "IssueAsset", [a2, ADDR["borrower"], revision(a2)], note="02 issue")
     tx("borrower", "ReturnAsset", [a2, revision(a2), 11], note="02 fault return")
     assert_eq("02 held", status(a2), "HELD")
-    tx("desk", "IssueAsset", [a2, ADDR["borrower"], revision(a2)], expect=False, note="02 issue blocked in HELD", simulate=True)
+    tx("desk", "IssueAsset", [a2, ADDR["borrower"], revision(a2)], expect=False, note="02 issue blocked in HELD", simulate=True, expected_error="asset is not available")
 
     # 3 repair-recorded still blocks reissue
     tx("maintainer", "RecordRepair", [a2, revision(a2), 21], note="03 repair recorded")
     assert_eq("03 repair recorded", status(a2), "REPAIR_RECORDED")
-    tx("desk", "IssueAsset", [a2, ADDR["borrower"], revision(a2)], expect=False, note="03 issue blocked in REPAIR_RECORDED", simulate=True)
+    tx("desk", "IssueAsset", [a2, ADDR["borrower"], revision(a2)], expect=False, note="03 issue blocked in REPAIR_RECORDED", simulate=True, expected_error="asset is not available")
 
     # 4 non-borrower return rejected
     a4 = aid(4); register(a4)
     tx("desk", "IssueAsset", [a4, ADDR["borrower"], revision(a4)], note="04 issue")
-    tx("inspector", "ReturnAsset", [a4, revision(a4), 0], expect=False, note="04 non-borrower return rejected", simulate=True)
+    tx("inspector", "ReturnAsset", [a4, revision(a4), 0], expect=False, note="04 non-borrower return rejected", simulate=True, expected_error="only recorded borrower can return")
     tx("borrower", "ReturnAsset", [a4, revision(a4), 0], note="04 cleanup return")
 
     # 5 unauthorized repair rejected
     a5 = aid(5); register(a5)
     tx("desk", "PlaceHold", [a5, revision(a5), 31], note="05 place hold")
-    tx("desk", "RecordRepair", [a5, revision(a5), 32], expect=False, note="05 unauthorized repair rejected", simulate=True)
+    tx("desk", "RecordRepair", [a5, revision(a5), 32], expect=False, note="05 unauthorized repair rejected", simulate=True, expected_error="unauthorized maintainer")
 
     # 6 unauthorized clearance rejected
     tx("maintainer", "RecordRepair", [a5, revision(a5), 32], note="06 repair recorded")
-    tx("desk", "ClearRepair", [a5, revision(a5)], expect=False, note="06 unauthorized clearance rejected", simulate=True)
+    tx("desk", "ClearRepair", [a5, revision(a5)], expect=False, note="06 unauthorized clearance rejected", simulate=True, expected_error="unauthorized inspector")
 
     # 7 same signer cannot clear even when temporarily assigned as inspector
     tx("admin", "ConfigureRoles", [ADDR["desk"], ADDR["maintainer"], ADDR["maintainer"]], note="07 temporarily make maintainer inspector")
-    tx("maintainer", "ClearRepair", [a5, revision(a5)], expect=False, note="07 same-signer clearance rejected", simulate=True)
-    tx("admin", "ConfigureRoles", [ADDR["desk"], ADDR["maintainer"], ADDR["inspector"]], note="07 restore inspector")
+    try:
+        tx("maintainer", "ClearRepair", [a5, revision(a5)], expect=False, note="07 same-signer clearance rejected", simulate=True, expected_error="repairer cannot clear own repair")
+    finally:
+        try:
+            tx("admin", "ConfigureRoles", [ADDR["desk"], ADDR["maintainer"], ADDR["inspector"]], note="07 restore inspector")
+        except SystemExit:
+            print("RECOVERY REQUIRED: admin must restore the intended inspector role", flush=True)
+            raise
     tx("inspector", "ClearRepair", [a5, revision(a5)], note="07 independent clearance cleanup")
     assert_eq("07 available after cleanup", status(a5), "AVAILABLE")
 
     # 8 stale issue rejected
     a8 = aid(8); register(a8)
-    tx("desk", "IssueAsset", [a8, ADDR["borrower"], revision(a8) + 1], expect=False, note="08 stale issue rejected", simulate=True)
+    tx("desk", "IssueAsset", [a8, ADDR["borrower"], revision(a8) + 1], expect=False, note="08 stale issue rejected", simulate=True, expected_error="stale asset revision")
     tx("desk", "IssueAsset", [a8, ADDR["borrower"], revision(a8)], note="08 correct issue")
     tx("borrower", "ReturnAsset", [a8, revision(a8), 0], note="08 cleanup return")
 
@@ -172,19 +282,19 @@ try:
     tx("maintainer", "RecordRepair", [a9, revision(a9), 42], note="09 first repair")
     stale_rev = revision(a9)
     tx("maintainer", "ReportFault", [a9, revision(a9), 43], note="09 second fault")
-    tx("inspector", "ClearRepair", [a9, stale_rev], expect=False, note="09 pending clearance invalidated", simulate=True)
+    tx("inspector", "ClearRepair", [a9, stale_rev], expect=False, note="09 pending clearance invalidated", simulate=True, expected_error="no repair is pending clearance")
     tx("maintainer", "RecordRepair", [a9, revision(a9), 44], note="09 replacement repair")
-    tx("inspector", "ClearRepair", [a9, stale_rev], expect=False, note="09 stale repair revision rejected", simulate=True)
+    tx("inspector", "ClearRepair", [a9, stale_rev], expect=False, note="09 stale repair revision rejected", simulate=True, expected_error="stale repair revision")
     tx("inspector", "ClearRepair", [a9, revision(a9)], note="09 exact repair clearance")
     assert_eq("09 available after exact clearance", status(a9), "AVAILABLE")
 
     # 10 double issue rejected
     a10 = aid(10); register(a10)
     tx("desk", "IssueAsset", [a10, ADDR["borrower"], revision(a10)], note="10 first issue")
-    tx("desk", "IssueAsset", [a10, ADDR["borrower"], revision(a10)], expect=False, note="10 double issue rejected", simulate=True)
+    tx("desk", "IssueAsset", [a10, ADDR["borrower"], revision(a10)], expect=False, note="10 double issue rejected", simulate=True, expected_error="asset is not available")
     tx("borrower", "ReturnAsset", [a10, revision(a10), 0], note="10 cleanup return")
 
-    # 11 bounded history and asset cap
+    # 11 bounded history on the target realm
     a11 = aid(11); register(a11)
     for cycle in range(9):
         tx("desk", "PlaceHold", [a11, revision(a11), 51], note=f"11 cycle {cycle+1} hold")
@@ -192,25 +302,39 @@ try:
         tx("inspector", "ClearRepair", [a11, revision(a11)], note=f"11 cycle {cycle+1} clear")
     rendered = qrender("asset/" + a11)
     history_count = len(re.findall(r"\| \d+ \| [a-z-]+ \| `g1", rendered))
-    evidence["assertions"].append({"name": "11 history capped", "got": history_count, "want": "<=8", "ok": 0 < history_count <= 8})
-    print("PASS 11 history capped", history_count, flush=True)
-    next_asset = 12
-    while len(re.findall(r"\| `", qrender(""))) < 32:
-        register(aid(next_asset))
-        next_asset += 1
-    tx("admin", "RegisterAsset", [aid(99)], expect=False, note="11 asset cap rejected", simulate=True)
+    assert_eq("11 history capped", history_count, 8)
+
+    # 11 asset cap on a separate disposable realm, preserving the target below cap
+    cap_pkg = f"gno.land/r/{ADDR['admin']}/stoptagcap{run_id[-8:]}"
+    evidence["capacity_package"] = cap_pkg
+    deploy_package(cap_pkg, "11 deploy disposable capacity realm")
+    tx("admin", "Initialize", [ADDR["desk"], ADDR["maintainer"], ADDR["inspector"]], note="11 initialize capacity roles", pkg=cap_pkg)
+    for n in range(1, 33):
+        register(capaid(n), pkg=cap_pkg)
+    tx("admin", "RegisterAsset", [capaid(99)], expect=False, note="11 asset cap rejected", simulate=True, pkg=cap_pkg, expected_error="asset limit reached")
 
     # 12 walletless render reflects cleared flow
     tx("inspector", "ClearRepair", [a2, revision(a2)], note="12 independent clearance")
     assert_eq("12 available", status(a2), "AVAILABLE")
     page = qrender("asset/" + a2)
-    checks = ["repair-recorded", "repair-cleared", ADDR["inspector"], "AVAILABLE", "Cleared repair revision"]
-    ok = all(x in page for x in checks)
-    evidence["assertions"].append({"name": "12 walletless render", "got": page[-1000:], "want": checks, "ok": ok})
-    print(("PASS" if ok else "FAIL"), "12 walletless render", flush=True)
-    if not ok:
-        raise SystemExit("render assertion failed")
+    assert_contains("12 walletless render", page, ["repair-recorded", "repair-cleared", ADDR["inspector"], "AVAILABLE", "Cleared repair revision"])
+    index = qrender("")
+    web_path = PKG.removeprefix("gno.land/")
+    assert_contains("12 index asset link", index, [f"](/{web_path}:asset/{a2})"])
+except BaseException as exc:
+    fatal_error = str(exc)
+    raise
 finally:
+    steps_ok = all(step.get("ok") for step in evidence["steps"])
+    assertions_ok = all(item.get("ok") for item in evidence["assertions"])
+    evidence["result"] = {
+        "status": "pass" if fatal_error is None and steps_ok and assertions_ok else "fail",
+        "steps_total": len(evidence["steps"]),
+        "steps_passed": sum(1 for step in evidence["steps"] if step.get("ok")),
+        "assertions_total": len(evidence["assertions"]),
+        "assertions_passed": sum(1 for item in evidence["assertions"] if item.get("ok")),
+        "fatal_error": fatal_error or "",
+    }
     dump()
 
 outj = root / "evidence" / f"onyx-e2e-{run_id}.json"
