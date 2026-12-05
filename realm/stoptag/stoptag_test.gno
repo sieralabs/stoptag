@@ -233,6 +233,10 @@ func TestScenario08StaleIssueRejected(t *testing.T) {
 	if a.Status != statusAvailable || a.Revision != 1 {
 		t.Fatalf("stale issue changed state: status=%d revision=%d", a.Status, a.Revision)
 	}
+
+	expectPanic(t, func() {
+		issueAssetAs(testDesk, testAsset, strings.ToUpper(testBorrower), 1)
+	})
 }
 
 func TestScenario09SecondFaultInvalidatesPendingClearance(t *testing.T) {

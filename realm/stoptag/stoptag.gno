@@ -388,7 +388,7 @@ func requireInitialized() {
 }
 
 func requireValidAddress(addr address, message string) {
-	if !addr.IsValid() {
+	if !addr.IsValid() || addr.String() != strings.ToLower(addr.String()) {
 		panic(message)
 	}
 }
