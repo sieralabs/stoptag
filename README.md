@@ -237,15 +237,12 @@ make check
 To test only the submission implementation:
 
 ```sh
-cd realm/stoptag
-gno test . -v -print-runtime-metrics
-gno lint .
+(cd realm/stoptag && gno test . -v -print-runtime-metrics && gno lint .)
 ```
 
-To run a local chain with the submission implementation:
+To run a local chain with the submission implementation from the repository root:
 
 ```sh
-cd ../..
 gnodev local ./realm/stoptag
 ```
 
