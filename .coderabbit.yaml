@@ -1,0 +1,25 @@
+# CodeRabbit configuration: https://docs.coderabbit.ai/reference/configuration
+language: en-US
+reviews:
+  auto_review:
+    enabled: true
+    drafts: false
+    # Review every push; never pause after a number of reviewed commits.
+    auto_pause_after_reviewed_commits: 0
+  path_instructions:
+    - path: "realm/**/*.gno"
+      instructions: |
+        Gno realm for gno.land v1.8.1-rc.1 (interrealm v2). Exported writes are crossing
+        functions (`func F(cur realm, ...)`, called as `F(cross(cur), ...)`); caller identity
+        must come from `cur.Previous()`, never from an argument or `unsafe.OriginCaller()`.
+        Gno has no `fmt` package. Review authorization, the state machine in
+        statemachine.gno, input validation, and whether any write happens before a check.
+    - path: "realm/**/*_test.gno"
+      instructions: |
+        `testing.SetRealm` patches the frame that calls it, including that frame's `cur`.
+        It must be called in the test function that owns `cur`, before the cross-call; a
+        callback defined in that test (for example the one passed to
+        `uassert.AbortsWithMessage`) may make the cross-call with that `cur`. Calling it
+        inside a helper or inside the callback has no effect on the call. Acceptance stubs
+        skip on purpose until their entry points are implemented; check that their
+        documented expectations match the doc comments in stoptag.gno.
