@@ -81,15 +81,17 @@ stateDiagram-v2
 
 The central rule is simple: a fault blocks reissue until a **different authorized inspector** clears the **exact repair revision**. `IssueAsset` accepts only `AVAILABLE` assets, so checkout is rejected both in `HELD` and in `REPAIR_RECORDED`.
 
-Revisions make replayed or stale transactions fail closed:
+Revisions make replayed or stale lifecycle transactions fail closed:
 
 1. Registration starts at revision `1`.
-2. Every accepted transition increments the revision.
-3. Each write names the revision its signer saw.
+2. Every accepted asset transition increments the revision.
+3. `IssueAsset`, `ReturnAsset`, `PlaceHold`, `ReportFault` and `RecordRepair` name the revision their signer saw.
 4. A mismatched revision is rejected as stale.
 5. `RecordRepair` creates a repair revision.
-6. `ClearRepair` must name that exact revision.
+6. `ClearRepair` must name that exact repair revision.
 7. A new fault invalidates the pending repair and its clearance.
+
+`Initialize`, `ConfigureRoles` and `RegisterAsset` do not take a revision. Role rotation is protected by the admin check, not by stale-revision detection.
 
 Every state-changing public function is a crossing function and requires a direct user call. A call relayed through another realm is rejected. Every accepted transition appends a bounded history entry and emits `StopTagTransition`.
 
@@ -148,7 +150,7 @@ Implementation module: `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stop
 - Fault and repair codes: integers from `1` through `99`; `0` means no fault at return.
 - Assets: at most `32` per deployment.
 - History: the latest `8` transitions per asset.
-- Stored data: asset ID, status, revision, borrower while checked out, numeric fault/repair codes, signer addresses, block heights, timestamps, and bounded transitions. No personal names, serial numbers, or freeform incident reports are stored.
+- Stored data: asset ID, status, revision, borrower while checked out, numeric fault/repair codes, signer addresses, block heights, timestamps, and bounded transitions. Asset IDs are stored and shown on public status pages. Do not put personal names, serial numbers, or incident details in an asset ID.
 
 ---
 
@@ -243,6 +245,7 @@ gno lint .
 To run a local chain with the submission implementation:
 
 ```sh
+cd ../..
 gnodev local ./realm/stoptag
 ```
 
