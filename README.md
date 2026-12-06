@@ -38,8 +38,9 @@ StopTag is deployed and queryable on the Onyx testnet (`onyx-1`). The implementa
 | --- | --- | --- | --- |
 | Repository module path | `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag` | `live`, enabled at height `1652486` | [asset `l296510308-s02`](https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/l296510308-s02) |
 | Final reviewed demo | `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602` | `live`, enabled at height `1653196` | [asset `l296512602-s02`](https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s02) |
+| Framework scaffold | `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag` | `live`, enabled at height `1658005` | [realm index](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag) |
 
-Onyx packages are immutable after activation. The repository module path was activated during the first live rehearsal; the final reviewed realm code was then activated at the generated `stoptagdemo96512602` path. Use the final reviewed demo links for the submission demo. Both paths remain publicly queryable.
+Onyx packages are immutable after activation. The repository module path was activated during the first live rehearsal; the final reviewed implementation code was then activated at the generated `stoptagdemo96512602` path. Use the final reviewed demo links for the submission demo. The `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` deployment contains the framework scaffold from `realm/`: read-only queries, role queries and `Render` work, while its lifecycle writes intentionally reject because that scaffold is not the submission implementation. All three paths remain publicly queryable.
 
 Live query results on 2026-12-06:
 
@@ -47,6 +48,8 @@ Live query results on 2026-12-06:
 - `GetAssetStatus("l296510308-s02")` returned `"AVAILABLE"`; `GetAssetRevision("l296510308-s02")` returned `5`.
 - The asset status URL returned HTTP 200 after redirecting to `https://onyx.testnets.gno.land:443/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/l296510308-s02`.
 - Final reviewed demo asset `l296512602-s02` is `AVAILABLE` at revision `5`, last updated at `2026-12-05T23:23:32Z` in block `1653306`; its page shows repair revision `4`, the maintainer's repair attestation, and the inspector's clearance attestation.
+- Framework scaffold path: `vm/qpkgmeta_json` returned `status: live`, creator `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq`, height `1658005`; deployment transaction `nQxaFtHZdJN20zZm790iVgkNBM1B2ubeLnBy1uaMHq4=` used `78,897,805` gas.
+- Framework scaffold query proof: `Labels()` returned an empty list before registration, `RolesOf("g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq")` returned `"admin"`, `Render("")` returned the public index, and the index URL returned HTTP 200 at `https://onyx.testnets.gno.land:443/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag`.
 
 Example query:
 
@@ -300,7 +303,7 @@ For repeatable live evidence, [`scripts/e2e_onyx.py`](scripts/e2e_onyx.py) deplo
 | Path | Purpose |
 | --- | --- |
 | [`realm/stoptag/`](realm/stoptag/) | submission implementation, unit scenarios and module metadata |
-| [`realm/`](realm/) | framework scaffold with explicit transition types and acceptance-test specifications; not the deployed implementation |
+| [`realm/`](realm/) | framework scaffold with explicit transition types and acceptance-test specifications; deployed separately as the scaffold path above, but not the submission implementation |
 | [`scripts/e2e_onyx.py`](scripts/e2e_onyx.py) | live Onyx deployment and scenario harness |
 | [`scripts/install-gno.sh`](scripts/install-gno.sh) | pinned toolchain installer used by CI |
 | [`evidence/`](evidence/) | local test log and live Onyx transaction evidence |
