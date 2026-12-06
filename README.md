@@ -6,292 +6,314 @@
 
 <p align="center">
   <b>A shared-equipment checkout desk on Gno.land that refuses to reissue faulty gear.</b><br>
-  A borrower reports a fault at return, a maintainer records the repair, and a different, authorized inspector clears that exact repair revision. Until then the realm rejects checkout, whichever client sends the transaction. Each asset has a walletless status page that shows its status, when it changed and who signed it.
+  A fault at return puts the asset on hold, a maintainer records the repair, and a different authorized inspector must clear that exact repair revision before the desk can issue the asset again.
 </p>
 
 <p align="center">
   <a href="https://github.com/sieralabs/stoptag/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/sieralabs/stoptag/ci.yml?branch=main&style=flat-square&label=CI&labelColor=17120d"></a>
-  <a href="#toolchain"><img alt="Gno toolchain v1.8.1-rc.1" src="https://img.shields.io/badge/gno-v1.8.1--rc.1-ef4444?style=flat-square&labelColor=17120d"></a>
-  <a href="#onyx-testnet"><img alt="Target network onyx-1" src="https://img.shields.io/badge/target-onyx--1_testnet-3b82f6?style=flat-square&labelColor=17120d"></a>
-  <a href="#honest-status"><img alt="Stage: framework" src="https://img.shields.io/badge/stage-framework-eab308?style=flat-square&labelColor=17120d"></a>
+  <a href="#run-it-locally"><img alt="Gno toolchain" src="https://img.shields.io/badge/gno-v1.8.x-ef4444?style=flat-square&labelColor=17120d"></a>
+  <a href="#live-on-onyx"><img alt="Live on onyx-1" src="https://img.shields.io/badge/live-onyx--1_testnet-3b82f6?style=flat-square&labelColor=17120d"></a>
   <a href="https://dorahacks.io/hackathon/gnome-tavern/detail"><img alt="Built for Gnome Tavern" src="https://img.shields.io/badge/built_for-Gnome_Tavern-22c55e?style=flat-square&labelColor=17120d"></a>
 </p>
 
 <p align="center"><sub>
-  <a href="#honest-status">Status</a> ·
+  <a href="#live-on-onyx">Live deployment</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#roles">Roles</a> ·
   <a href="#realm-api">Realm API</a> ·
   <a href="#status-pages">Status pages</a> ·
+  <a href="#verification">Verification</a> ·
   <a href="#run-it-locally">Run it locally</a> ·
-  <a href="#onyx-testnet">Onyx testnet</a> ·
-  <a href="#deploy-to-onyx">Deploy</a> ·
-  <a href="#tests">Tests</a> ·
-  <a href="#project-layout">Layout</a> ·
-  <a href="docs/HANDOFF.md">Handoff</a>
+  <a href="#use-the-realm">Use the realm</a> ·
+  <a href="#project-layout">Layout</a>
 </sub></p>
 
 ---
 
-## Honest status
+## Live on Onyx
 
-This repository is the **framework stage**: the realm compiles, its rules are written down as code and tests, and its lifecycle entry points exist with their final signatures. They do not move assets yet. 🟢 done · 🟡 declared, rejects every call · ⚪ not started.
+StopTag is deployed and queryable on the Onyx testnet (`onyx-1`). The implementation in [`realm/stoptag`](realm/stoptag/) is the submission implementation.
 
-| Component | State | In one line |
-| --- | --- | --- |
-| Types, limits and codes | 🟢 **Implemented** | `Asset`, `AssetStatus`, `Role`, `RepairRevision`, `Transition`, fault and repair codes, caps in [`types.gno`](realm/types.gno). |
-| State machine | 🟢 **Implemented, tested** | The full transition table in [`statemachine.gno`](realm/statemachine.gno), checked pair by pair. |
-| Caller identity and role checks | 🟢 **Implemented, tested** | Signer-derived, direct user calls only; relayed realm calls are rejected. |
-| `GrantRole`, `RevokeRole` | 🟢 **Implemented, tested** | Admin-only. `GrantRole` was also exercised end to end through `gnokey` on a local `gnodev` chain. |
-| `Register`, `Issue`, `Return`, `ReportFault`, `Hold`, `RecordRepair`, `ClearRepair` | 🟡 **Declared, fail closed** | Each runs its caller and role checks, then rejects with `stoptag: not implemented yet`. |
-| Read-only queries | 🟢 **Implemented** | `StatusOf`, `RevisionOf`, `Labels`, `RolesOf`, no wallet needed. |
-| `Render` | 🟢 **Implemented for current state** | Index, per-asset status page and not-found page. |
-| Framework tests | 🟢 **16 passing** | [`framework_test.gno`](realm/framework_test.gno). |
-| Acceptance tests | 🟡 **17 named stubs, skipped** | 12 required scenarios, 2 gas measurements, 3 hardening checks in [`acceptance_test.gno`](realm/acceptance_test.gno). |
-| Role wallets on onyx-1 | 🟢 **4 funded** | 50 GNOT each from the Onyx agent faucet, balances confirmed on chain. |
-| Onyx deployment | ⚪ **Not deployed** | The deploy was simulated only; the release candidate ships on Day 8. |
-| QR labels, demo video | ⚪ **Not started** | Days 9 and 11 of the plan in [docs/HANDOFF.md](docs/HANDOFF.md). |
+| Deployment | Package path | Chain status | Live proof |
+| --- | --- | --- | --- |
+| Repository module path | `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag` | `live`, enabled at height `1652486` | [asset `l296510308-s02`](https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/l296510308-s02) |
+| Final reviewed demo | `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602` | `live`, enabled at height `1653196` | [asset `l296512602-s02`](https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s02) |
+
+Onyx packages are immutable after activation. The repository module path was activated during the first live rehearsal; the final reviewed realm code was then activated at the generated `stoptagdemo96512602` path. Use the final reviewed demo links for the submission demo. Both paths remain publicly queryable.
+
+Live query results on 2026-12-06:
+
+- Repository module path: `vm/qpkgmeta_json` returned `status: live`, creator `g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77`, height `1652486`.
+- `GetAssetStatus("l296510308-s02")` returned `"AVAILABLE"`; `GetAssetRevision("l296510308-s02")` returned `5`.
+- The asset status URL returned HTTP 200 after redirecting to `https://onyx.testnets.gno.land:443/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/l296510308-s02`.
+- Final reviewed demo asset `l296512602-s02` is `AVAILABLE` at revision `5`, last updated at `2026-12-05T23:23:32Z` in block `1653306`; its page shows repair revision `4`, the maintainer's repair attestation, and the inspector's clearance attestation.
+
+Example query:
+
+```sh
+RPC=https://rpc.onyx.testnets.gno.land:443
+PKG=gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602
+
+gnokey query vm/qeval \
+  -data "$PKG.GetAssetStatus(\"l296512602-s02\")" \
+  -remote "$RPC"
+```
 
 ---
 
 ## How it works
 
-The rules below are fixed in code: the transition table, the role checks and the contract in each entry point's doc comment. Applying them to assets is the next stage of the build.
-
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> AVAILABLE: Register (admin)
-    AVAILABLE --> CHECKED_OUT: Issue (desk)
-    CHECKED_OUT --> AVAILABLE: Return (borrower)
-    CHECKED_OUT --> HELD: ReportFault (borrower)
-    AVAILABLE --> HELD: Hold (desk)
-    HELD --> REPAIR_RECORDED: RecordRepair (maintainer)
-    REPAIR_RECORDED --> HELD: Hold (desk) voids the repair
-    REPAIR_RECORDED --> AVAILABLE: ClearRepair (another inspector)
+    [*] --> AVAILABLE: RegisterAsset
+    AVAILABLE --> CHECKED_OUT: IssueAsset
+    CHECKED_OUT --> AVAILABLE: ReturnAsset without fault
+    CHECKED_OUT --> HELD: ReturnAsset with fault
+    AVAILABLE --> HELD: PlaceHold
+    HELD --> REPAIR_RECORDED: RecordRepair
+    REPAIR_RECORDED --> HELD: ReportFault
+    REPAIR_RECORDED --> AVAILABLE: ClearRepair exact revision
 ```
 
-| Action | From → to | Who may sign |
-| --- | --- | --- |
-| `Register` | none → `AVAILABLE` | admin |
-| `Issue` | `AVAILABLE` → `CHECKED_OUT` | desk |
-| `Return` | `CHECKED_OUT` → `AVAILABLE` | the recorded borrower |
-| `ReportFault` | `CHECKED_OUT` → `HELD` | the recorded borrower |
-| `Hold` | `AVAILABLE` → `HELD`, `REPAIR_RECORDED` → `HELD` | desk |
-| `RecordRepair` | `HELD` → `REPAIR_RECORDED` | maintainer |
-| `ClearRepair` | `REPAIR_RECORDED` → `AVAILABLE` | inspector who did not record that repair |
+The central rule is simple: a fault blocks reissue until a **different authorized inspector** clears the **exact repair revision**. `IssueAsset` accepts only `AVAILABLE` assets, so checkout is rejected both in `HELD` and in `REPAIR_RECORDED`.
 
-Any other pair of action and status is rejected. `Issue` is allowed only from `AVAILABLE`, so checkout is refused in both hold states and while the asset is already out.
+Revisions make replayed or stale transactions fail closed:
 
-**Revisions.** Every asset carries a revision: 1 at registration, plus one on every accepted transition. Each write names the revision its signer saw and is rejected as stale otherwise, so an old or replayed transaction cannot act on a newer state. `RecordRepair` creates a repair revision, `ClearRepair` must name it exactly, and a new fault (`Hold`) bumps the revision, so a clearance aimed at the voided repair fails.
+1. Registration starts at revision `1`.
+2. Every accepted transition increments the revision.
+3. Each write names the revision its signer saw.
+4. A mismatched revision is rejected as stale.
+5. `RecordRepair` creates a repair revision.
+6. `ClearRepair` must name that exact revision.
+7. A new fault invalidates the pending repair and its clearance.
 
-**Check order.** When implemented, each entry point checks caller, role, input, asset, borrower, revision, transition and the same-signer rule, in that order, and writes nothing until every check passes. The full contract is the doc comment of each function in [`stoptag.gno`](realm/stoptag.gno).
+Every state-changing public function is a crossing function and requires a direct user call. A call relayed through another realm is rejected. Every accepted transition appends a bounded history entry and emits `StopTagTransition`.
 
 ---
 
 ## Roles
 
-| Role | Held by | Can |
-| --- | --- | --- |
-| admin | `adminAddress`, fixed in [`roles.gno`](realm/roles.gno): the `stoptag-admin` wallet, which also owns the realm's namespace | register assets, grant and revoke staff roles |
-| desk | granted by the admin (the admin can also be desk) | issue available assets, put assets on hold |
-| maintainer | granted by the admin | record the repair of a held asset |
-| inspector | granted by the admin | clear a recorded repair revision |
-| borrower | whoever the desk issued the asset to | return the asset, or report a fault at return |
+The live implementation uses one signer address for each operational role. The admin is the address namespace owner that initializes the realm; the other roles are set at initialization and can be rotated later with `ConfigureRoles`.
 
-- Roles come from the signer: `cur.Previous().Address()` on a direct user call. A call relayed by another realm is rejected (`stoptag: caller must be a user account, not a realm`), and no function takes the caller's address as an argument.
-- One address may hold several roles. The signer who recorded a repair still cannot clear it, even with the inspector role.
-- Address arguments are stored in canonical lowercase bech32, so the all-uppercase spelling of an address grants or revokes the same signer.
-- At most `MaxStaff` (16) addresses hold staff roles.
+| Role | Live signer | Can |
+| --- | --- | --- |
+| admin | `g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77` | initialize the realm, configure roles, register assets |
+| desk | `g1lme3l869974txn3p6hx50k5vkd0daeu7knnygm` | issue available assets, place assets on hold |
+| maintainer | `g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e` | record repairs, report follow-up faults |
+| inspector | `g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2` | clear exact repair revisions |
+| borrower | assigned per issue, for example `g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s` | return the asset and report the fault code at return |
+
+The signer who recorded a repair cannot clear it, even if that signer is temporarily assigned the inspector role. This separation is enforced on chain.
 
 ---
 
 ## Realm API
 
-Package path: `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag`. Every write is a crossing function, callable with `gnokey maketx call` or from the gnoweb Actions tab. The seven lifecycle writes return the asset's new revision; `GrantRole` and `RevokeRole` return nothing.
+Implementation module: `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag` in [`realm/stoptag/gnomod.toml`](realm/stoptag/gnomod.toml).
 
-| Function | Signer | State today |
+### Administrative writes
+
+| Function | Signer | Effect |
 | --- | --- | --- |
-| `GrantRole(addr address, role string)` | admin | 🟢 works; `role` is `desk`, `maintainer` or `inspector` |
-| `RevokeRole(addr address, role string)` | admin | 🟢 works |
-| `Register(label string) uint64` | admin | 🟡 rejects after the admin check |
-| `Issue(label string, rev uint64, borrower address) uint64` | desk | 🟡 rejects after the desk check |
-| `Return(label string, rev uint64) uint64` | borrower | 🟡 rejects after the caller check |
-| `ReportFault(label string, rev uint64, fault string) uint64` | borrower | 🟡 rejects after the caller check |
-| `Hold(label string, rev uint64, fault string) uint64` | desk | 🟡 rejects after the desk check |
-| `RecordRepair(label string, rev uint64, repair string) uint64` | maintainer | 🟡 rejects after the maintainer check |
-| `ClearRepair(label string, repairRev uint64) uint64` | inspector | 🟡 rejects after the inspector check |
+| `Initialize(cur realm, deskAddr, maintainerAddr, inspectorAddr address)` | namespace owner | initializes the four operational roles once |
+| `ConfigureRoles(cur realm, deskAddr, maintainerAddr, inspectorAddr address)` | admin | rotates desk, maintainer and inspector |
+| `RegisterAsset(cur realm, assetID string)` | admin | creates an `AVAILABLE` asset at revision `1` |
 
-Read-only, through `vm/qeval` with no transaction: `StatusOf(label)`, `RevisionOf(label)`, `Labels()`, `RolesOf(addr)`.
+### Lifecycle writes
 
-| Input | Accepted values |
+| Function | Signer | Guard |
+| --- | --- | --- |
+| `IssueAsset(cur realm, assetID string, borrower address, expectedRevision int)` | desk | asset exists, revision matches, status is `AVAILABLE`, borrower address is valid |
+| `ReturnAsset(cur realm, assetID string, expectedRevision int, faultCode int)` | recorded borrower | asset is `CHECKED_OUT`; nonzero fault code is valid before any state write |
+| `PlaceHold(cur realm, assetID string, expectedRevision int, faultCode int)` | desk | asset is `AVAILABLE`; fault code is valid |
+| `ReportFault(cur realm, assetID string, expectedRevision int, faultCode int)` | desk or maintainer | asset is `HELD` or `REPAIR_RECORDED`; invalidates pending repair state |
+| `RecordRepair(cur realm, assetID string, expectedRevision int, repairCode int)` | maintainer | asset is `HELD`; repair code is valid |
+| `ClearRepair(cur realm, assetID string, repairRevision int)` | inspector | exact pending repair revision; repairer cannot self-clear |
+
+### Read-only queries
+
+| Function | Result |
 | --- | --- |
-| `label` | 3 to 24 characters of `A-Z`, `0-9` and `-`, not starting or ending with `-`, e.g. `AV-TRIPOD-01` |
-| `fault` | `not-working`, `damaged`, `missing-part`, `other` |
-| `repair` | `fixed`, `part-replaced`, `no-fault-found` |
+| `GetAssetStatus(assetID string) string` | `AVAILABLE`, `CHECKED_OUT`, `HELD`, `REPAIR_RECORDED`, or `unregistered` |
+| `GetAssetRevision(assetID string) int` | current revision, or `0` for an unregistered asset |
+| `Render(path string) string` | walletless Markdown index and asset status pages |
 
-Limits: `MaxAssets` 16, `MaxStaff` 16, `MaxHistory` 16 transitions kept per asset. Each accepted transition will emit one `StopTagTransition` event with `asset`, `rev`, `action`, `from`, `to`, `by` and `code`, so a transaction receipt identifies the asset, its new revision and the transition.
+### Inputs and limits
+
+- Asset IDs: 3–24 characters of ASCII letters, digits and `-`; they cannot begin or end with `-`.
+- Fault and repair codes: integers from `1` through `99`; `0` means no fault at return.
+- Assets: at most `32` per deployment.
+- History: the latest `8` transitions per asset.
+- Stored data: asset ID, status, revision, borrower while checked out, numeric fault/repair codes, signer addresses, block heights, timestamps, and bounded transitions. No personal names, serial numbers, or freeform incident reports are stored.
 
 ---
 
 ## Status pages
 
-`Render` serves three pages, read-only and walletless through gnoweb or `vm/qrender`:
+`Render` is read-only and walletless. It supports:
 
 | Path | Page |
 | --- | --- |
-| `""` | index: every asset with status, checkout state, revision and last update; the staff and their roles; the rules |
-| `asset/<LABEL>` | one asset: status, revision, block time and height of the last change, borrower, fault, pending repair, last clearance (who recorded it, who cleared it, when), and the most recent transitions with their signers |
-| anything else | not found; unvalidated input is never echoed |
+| `""` or `/` | asset index, status links and configured roles |
+| `asset/<asset-id>` | one asset's current state, attestations and recent transitions |
+| anything else | a fixed unknown-path message; path input is not echoed |
 
-After the Day 8 deploy, an asset's QR label will point to `https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag:asset/<LABEL>`.
+QR labels can point directly to an asset page. Final reviewed demo example:
 
-**What is stored.** A public desk label, the status, the revision, the borrower's address while the asset is out, fixed fault and repair codes, signer addresses with block times and heights, and the staff addresses with their roles. No serial numbers, personal names or freeform reports.
+<https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s02>
+
+The index generates status links using the actual deployed package path, so generated demo deployments do not link back to the source module path.
+
+---
+
+## Verification
+
+### Local suite
+
+Command from `realm/stoptag`:
+
+```sh
+gno test . -v -print-runtime-metrics
+gno lint .
+```
+
+Result: **12/12 scenario tests pass** and lint is clean. The scenarios cover:
+
+1. normal issue and return;
+2. fault return holds the asset;
+3. `REPAIR_RECORDED` still blocks issue;
+4. non-borrower return rejection;
+5. unauthorized repair rejection;
+6. unauthorized clearance rejection;
+7. same-signer clearance rejection;
+8. stale issue rejection;
+9. second fault invalidating pending clearance;
+10. double-issue rejection;
+11. bounded history and asset cap;
+12. render output and direct-user enforcement.
+
+Harness gas measurements range from `1,790,475` to `12,758,870`, depending on scenario size. Full output: [`evidence/local-gno-test.log`](evidence/local-gno-test.log).
+
+### Live Onyx suite
+
+The final live run used the final reviewed deployment plus a separate disposable capacity deployment, so the demo deployment remained below the asset cap.
+
+- Result: **104/104 transaction or simulation steps passed**.
+- State/render assertions: **10/10 passed**.
+- Scenarios: all 12 passed live.
+- Target deployment gas used: `19,799,131` at height `1653196`.
+- Target initialization gas used: `4,662,058` at height `1653207`.
+- Live operation gas ranges: register `3,296,437–12,945,899`; issue `4,476,948–5,016,031`; return `4,045,888–4,585,122`; hold `4,315,218–5,736,857`; repair `4,411,516–5,735,964`; clearance `4,442,162–5,588,132`.
+
+Full transaction and assertion evidence: [`evidence/onyx-e2e-1796512602.json`](evidence/onyx-e2e-1796512602.json).
+
+Expected negative paths were simulated and matched their exact realm errors before broadcast. Positive paths were broadcast and confirmed on chain. Browser verification confirmed that the final index links and asset QR page render publicly without a wallet.
 
 ---
 
 ## Run it locally
 
-<a id="toolchain"></a>Requirements: Linux or macOS, `curl`, `git`, `make`, `jq`. The toolchain is pinned to **v1.8.1-rc.1**, the release onyx-1 runs.
+Requirements: Linux or macOS, `curl`, `git`, `make`, `jq`, and a Gno toolchain compatible with onyx-1. The repository pins its CI toolchain in [`scripts/install-gno.sh`](scripts/install-gno.sh).
 
 ```sh
-make toolchain                      # gno, gnokey, gnodev, gnoweb + GNOROOT (scripts/install-gno.sh)
-export GNOROOT="$HOME/.gno/src/gno-v1.8.1-rc.1" PATH="$HOME/.gno/bin:$PATH"
+git clone https://github.com/sieralabs/stoptag.git
+cd stoptag
 
-make check                          # fmt-check, lint, test, audit: what CI runs
-make test                           # 16 PASS, 17 SKIP (acceptance stubs) today
+make toolchain
+export GNOROOT="$HOME/.gno/src/gno-v1.8.1-rc.1"
+export PATH="$HOME/.gno/bin:$PATH"
+
+make check
 ```
 
-The release binaries do not embed the standard library, so `gno test`, `gno lint` and `gnodev` need `GNOROOT` pointing at the source tree of the same tag; `make toolchain` clones it and the Makefile sets it. Every gno target first runs `make toolchain-check`, which works offline and refuses a `gno` binary of another version, or a `GNOROOT` that is not an unmodified checkout of the pinned commit.
+`make check` formats, lints and tests both the framework scaffold in `realm/` and the submission implementation in `realm/stoptag/`.
 
-Start a local chain with gnoweb on <http://127.0.0.1:8888>, then call the realm from another terminal. `gnodev` prefunds every key in your local gnokey keybase.
+To test only the submission implementation:
 
 ```sh
-make dev                            # gnodev local ./realm
-
-PKG=gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag
-gnokey maketx call -pkgpath $PKG -func GrantRole \
-  -args g1p7p9u0rwqq9wa2sj24p2let53enzeeqljrw8f5 -args maintainer \
-  -gas-fee 5000ugnot -gas-wanted 5000000 -chainid dev -remote 127.0.0.1:26657 stoptag-admin
-gnokey query vm/qeval -data "$PKG.RolesOf(\"g1p7p9u0rwqq9wa2sj24p2let53enzeeqljrw8f5\")" -remote 127.0.0.1:26657
-gnokey query vm/qrender -data "$PKG:" -remote 127.0.0.1:26657
+cd realm/stoptag
+gno test . -v -print-runtime-metrics
+gno lint .
 ```
 
-On a local chain on 2026-12-05, each `GrantRole` used 3.6M to 4.0M gas. Every lifecycle call returned its expected rejection: `not implemented yet` for an allowed signer, and the matching role error for a signer without the role.
+To run a local chain with the submission implementation:
 
-The admin is a constant, the `stoptag-admin` wallet, so admin calls need that key. To try them with your own key, set `adminAddress` in `realm/roles.gno` to your address; the unit tests cover the same paths without any key.
+```sh
+gnodev local ./realm/stoptag
+```
+
+Then use gnoweb or `gnokey` against the local chain. The realm must be initialized once before assets can be registered.
 
 ---
 
-## Onyx testnet
+## Use the realm
 
-| | |
-| --- | --- |
-| Network | Onyx / Test17, chain id `onyx-1`, runs mainnet's code ([networks](https://docs.gno.land/resources/gnoland-networks/)) |
-| RPC | `https://rpc.onyx.testnets.gno.land:443` (alias `https://rpc.latest.testnets.gno.land:443`) |
-| gnoweb | <https://onyx.testnets.gno.land> |
-| Web faucet | <https://onyx.testnets.gno.land/faucet> |
-| Agent faucet API | `POST https://faucet-agent.onyx.testnets.gno.land/fund` with `{"address":"g1…","chain_id":"onyx-1"}`; granted 50,000,000 ugnot per request |
-| Faucet hub (hackathon resources) | <https://faucet.gno.land> |
-| Health | <https://status.onyx.testnets.gno.land>, <https://gnockpit.onyx.testnets.gno.land> |
-
-Read from the chain on 2026-12-05: `catching_up: false` near block 1,652,300; gas price 1 ugnot per 1,000 gas; storage 100 ugnot per byte; `default_deposit` 100,000,000 ugnot; `code_submission_policy` **inert**, so a new package waits until the network's approver enables it. Username namespaces are not open, so StopTag deploys under its admin's address namespace. `make onyx-status` prints the live chain id and height.
-
-**Toolchain**
-
-| Tool | Version | Source |
-| --- | --- | --- |
-| `gno`, `gnokey`, `gnodev`, `gnoweb` | `v1.8.1-rc.1` | release binaries, installed by the official installer of that tag (sha256 verified) |
-| `GNOROOT` | `v1.8.1-rc.1`, commit `296f29ac3` | shallow clone of [gnolang/gno](https://github.com/gnolang/gno/releases/tag/v1.8.1-rc.1) |
-| Onyx node | `v1.8.1-rc.1` | [onyx upgrade ledger](https://github.com/gnolang/gno/blob/chain/mainnet/misc/deployments/onyx.gno.land/UPGRADES.md) |
-
-**Role wallets** (public addresses only; the admin is also desk, as the plan allows)
-
-| Role | gnokey name | Address | Faucet grant | Balance (2026-12-05) |
-| --- | --- | --- | --- | --- |
-| admin + desk, deployer | `stoptag-admin` | `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` | 50,000,000 ugnot | 50,000,000 ugnot |
-| borrower | `stoptag-borrower` | `g1pfjj5w3jeafx2succp6zregq7mccs86e4w7uqs` | 50,000,000 ugnot | 50,000,000 ugnot |
-| maintainer | `stoptag-maintainer` | `g1p7p9u0rwqq9wa2sj24p2let53enzeeqljrw8f5` | 50,000,000 ugnot | 50,000,000 ugnot |
-| inspector | `stoptag-inspector` | `g15dy5znymt7pz3qf3w7vhjrtng0lkyy4phumgs2` | 50,000,000 ugnot | 50,000,000 ugnot |
-
-Each wallet passed a `-simulate only` transfer on onyx-1, which signs without broadcasting.
-
----
-
-## Deploy to Onyx
-
-Not deployed yet: the release candidate is deployed once the acceptance tests pass. These are the commands for that step, run with the `stoptag-admin` key, because the package path is its address namespace.
+The examples below use the final reviewed demo deployment. Replace the package path, asset ID, borrower and key names for another deployment.
 
 ```sh
-ONYX="-chainid onyx-1 -remote https://rpc.onyx.testnets.gno.land:443"
-PKG=gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag
+RPC=https://rpc.onyx.testnets.gno.land:443
+CHAIN=onyx-1
+PKG=gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602
 
-# 1. Simulate: signs, runs on a node, broadcasts nothing.
-make onyx-simulate-deploy
+# Read status without a wallet.
+gnokey query vm/qeval \
+  -data "$PKG.GetAssetStatus(\"l296512602-s02\")" \
+  -remote "$RPC"
 
-# 2. Broadcast with the simulated gas plus 5%, and a deposit cap you can cover.
-#    These figures fit the current skeleton; simulate again after implementing.
-gnokey maketx addpkg -pkgpath $PKG -pkgdir ./realm \
-  -gas-wanted 80000000 -gas-fee 80000ugnot -max-deposit 20000000ugnot $ONYX stoptag-admin
-
-# 3. Wait for the approver: "inert" until enabled, then "live".
-gnokey query vm/qpkgmeta_json -data $PKG -remote https://rpc.onyx.testnets.gno.land:443
-
-# 4. Read it without a wallet.
-gnokey query vm/qrender -data "$PKG:" -remote https://rpc.onyx.testnets.gno.land:443
+# Read the walletless Markdown status page.
+gnokey query vm/qeval \
+  -data "$PKG.Render(\"asset/l296512602-s02\")" \
+  -remote "$RPC"
 ```
 
-Simulated on onyx-1 on 2026-12-05: the package with its tests used **76,055,090 gas** (suggested gas-wanted 79,857,845, fee 79,858 ugnot); the production files alone used 46,122,685. The Onyx simulation shows no storage delta because the package is stored inert until enabled. On a local `gnodev` chain of the same version, the same deploy locked **74,185 bytes, 7,418,500 ugnot** (about 7.4 GNOT) of storage deposit, with or without the test files, so the 20 GNOT `-max-deposit` above leaves headroom. Size every later call the same way: add `-simulate only` and read `GAS USED`. A rejected simulation costs nothing, which is also how to show a refused checkout without paying for it.
+A new deployment follows this sequence:
 
----
+```sh
+# Once, from the namespace owner key:
+gnokey maketx call -pkgpath "$PKG" -func Initialize \
+  -args <desk-address> -args <maintainer-address> -args <inspector-address> \
+  -gas-fee 35000ugnot -gas-wanted 35000000 -max-deposit 1500000ugnot \
+  -chainid "$CHAIN" -remote "$RPC" <admin-key>
 
-## Tests
+# Admin registers an asset:
+gnokey maketx call -pkgpath "$PKG" -func RegisterAsset \
+  -args AV-TRIPOD-01 \
+  -gas-fee 30000ugnot -gas-wanted 30000000 -max-deposit 1500000ugnot \
+  -chainid "$CHAIN" -remote "$RPC" <admin-key>
 
-`make test` runs both files. The framework tests pass today; each acceptance stub documents its steps and expected errors in a comment and skips until its entry points exist.
+# Desk issues it at the current revision:
+gnokey maketx call -pkgpath "$PKG" -func IssueAsset \
+  -args AV-TRIPOD-01 -args <borrower-address> -args 1 \
+  -gas-fee 30000ugnot -gas-wanted 30000000 -max-deposit 1500000ugnot \
+  -chainid "$CHAIN" -remote "$RPC" <desk-key>
+```
 
-| # | Scenario | Test | Plan day |
-| --- | --- | --- | --- |
-| 1 | Normal issue and return | `TestAcceptance01_NormalIssueAndReturn` | 3 |
-| 2 | A fault at return holds the asset | `TestAcceptance02_FaultAtReturnHoldsAsset` | 4 |
-| 3 | Issue refused while `HELD` | `TestAcceptance03_IssueBlockedWhileHeld` | 4 |
-| 4 | Issue refused while `REPAIR_RECORDED` | `TestAcceptance04_IssueBlockedWhileRepairRecorded` | 4 |
-| 5 | Return by someone other than the borrower | `TestAcceptance05_NonBorrowerReturnRejected` | 3 |
-| 6 | Repair by a non-maintainer | `TestAcceptance06_UnauthorizedRepairRejected` | 4 |
-| 7 | Clearance by a non-inspector | `TestAcceptance07_UnauthorizedClearanceRejected` | 5 |
-| 8 | Clearance by the signer who recorded the repair | `TestAcceptance08_SameSignerClearanceRejected` | 5 |
-| 9 | Issue with a stale revision | `TestAcceptance09_StaleIssueRejected` | 3 |
-| 10 | Clearance of a repair voided by a new fault | `TestAcceptance10_StaleClearanceAfterNewFault` | 5 |
-| 11 | Double issue | `TestAcceptance11_DoubleIssueRejected` | 3 |
-| 12 | Bounded history and asset cap | `TestAcceptance12_HistoryIsBounded` | 6 |
-| + | Gas on common and limit-sized inputs | `TestGas_CommonPath`, `TestGas_LimitSizedInputs` (`make gas`) | 6 |
-| + | Rejections leave state unchanged; realm callers refused; page matches state | `TestHardening_*` | 6, 7 |
+Always query the current revision immediately before a write and simulate first. Onyx uses an inert package submission policy: after `addpkg`, a new package is parked until a package approver enables it. Query `vm/qpkgmeta_json` until its status is `live` before calling it.
 
-CI runs four checks on every pull request: `build` (`gno lint`), `test` (`gno test`), `fmt` (`gno fmt -diff`) and `audit` (production imports limited to the standard library, plus a gitleaks scan of the full history).
+For repeatable live evidence, [`scripts/e2e_onyx.py`](scripts/e2e_onyx.py) deploys generated disposable package paths, initializes the test roles, exercises all 12 scenarios, and writes JSON evidence. It expects the test keybase described in the script and never stores key material in the repository.
 
 ---
 
 ## Project layout
 
-```text
-realm/                     the Gno realm (one package)
-  gnomod.toml              module gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag
-  stoptag.gno              package doc, check order, event schema, lifecycle entry points, queries
-  types.gno                assets, statuses, actions, codes, repair revisions, transitions, limits
-  statemachine.gno         the transition table
-  roles.gno                admin, staff roles, caller identity, GrantRole and RevokeRole
-  render.gno               index and status pages
-  errors.gno               every rejection the realm can return
-  framework_test.gno       tests of what is implemented
-  acceptance_test.gno      the acceptance scenarios, as documented stubs
-  helpers_test.gno         test wallets and setup helpers
-scripts/install-gno.sh     pinned toolchain and GNOROOT
-scripts/audit.sh           import allowlist and secret scan
-docs/HANDOFF.md            what is done, what remains, in order
-docs/assets/               banner source (SVG) and render (PNG)
-gnowork.toml               Gno workspace root
-Makefile                   every command above
-```
+| Path | Purpose |
+| --- | --- |
+| [`realm/stoptag/`](realm/stoptag/) | submission implementation, unit scenarios and module metadata |
+| [`realm/`](realm/) | framework scaffold with explicit transition types and acceptance-test specifications; not the deployed implementation |
+| [`scripts/e2e_onyx.py`](scripts/e2e_onyx.py) | live Onyx deployment and scenario harness |
+| [`scripts/install-gno.sh`](scripts/install-gno.sh) | pinned toolchain installer used by CI |
+| [`evidence/`](evidence/) | local test log and live Onyx transaction evidence |
+| [`docs/BUILD-PLAN.md`](docs/BUILD-PLAN.md) | original build plan and acceptance criteria |
+| [`docs/HANDOFF.md`](docs/HANDOFF.md) | framework-stage implementation notes and operational caveats |
 
 ---
 
-<p align="center"><sub>Built by 0xcuy for <a href="https://dorahacks.io/hackathon/gnome-tavern/detail">Gnome Tavern</a>. Not affiliated with or endorsed by Gno.land.</sub></p>
+## Design constraints
+
+- Bounded fixed-size fields and numeric action codes keep storage and render output predictable.
+- A small asset cap and short per-asset history bound storage growth.
+- Authorization is signer-derived; no caller address is accepted as a writable identity argument.
+- Stale revisions fail closed.
+- Invalid inputs are validated before state writes.
+- Read-only rendering requires no wallet and exposes only public operational state.
