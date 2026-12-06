@@ -1,0 +1,49 @@
+=== RUN   TestScenario01NormalIssueReturn
+--- PASS: TestScenario01NormalIssueReturn (0.00s)
+--- GAS:  1803036
+---       runtime: cycle=1.8M, allocs=128.7k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+66888b
+=== RUN   TestScenario02FaultReturnHoldsAndBlocksIssue
+--- PASS: TestScenario02FaultReturnHoldsAndBlocksIssue (0.00s)
+--- GAS:  2120389
+---       runtime: cycle=2.1M, allocs=133.0k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+66914b
+=== RUN   TestScenario03RepairRecordedBlocksIssue
+--- PASS: TestScenario03RepairRecordedBlocksIssue (0.00s)
+--- GAS:  2189671
+---       runtime: cycle=2.2M, allocs=143.9k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+67727b
+=== RUN   TestScenario04NonBorrowerReturnRejected
+--- PASS: TestScenario04NonBorrowerReturnRejected (0.00s)
+--- GAS:  1790475
+---       runtime: cycle=1.8M, allocs=120.6k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+66170b
+=== RUN   TestScenario05UnauthorizedRepairRejected
+--- PASS: TestScenario05UnauthorizedRepairRejected (0.00s)
+--- GAS:  1821839
+---       runtime: cycle=1.8M, allocs=128.7k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+66931b
+=== RUN   TestScenario06UnauthorizedClearanceRejected
+--- PASS: TestScenario06UnauthorizedClearanceRejected (0.00s)
+--- GAS:  1889858
+---       runtime: cycle=1.9M, allocs=139.7k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+67747b
+=== RUN   TestScenario07SameSignerClearanceRejected
+--- PASS: TestScenario07SameSignerClearanceRejected (0.00s)
+--- GAS:  2776064
+---       runtime: cycle=2.8M, allocs=149.8k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+67747b
+=== RUN   TestScenario08StaleIssueRejected
+--- PASS: TestScenario08StaleIssueRejected (0.00s)
+--- GAS:  3421305
+---       runtime: cycle=3.4M, allocs=282.6k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+65337b
+=== RUN   TestScenario09SecondFaultInvalidatesPendingClearance
+--- PASS: TestScenario09SecondFaultInvalidatesPendingClearance (0.00s)
+--- GAS:  1974193
+---       runtime: cycle=2.0M, allocs=153.3k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+68475b
+=== RUN   TestScenario10DoubleIssueRejected
+--- PASS: TestScenario10DoubleIssueRejected (0.00s)
+--- GAS:  2042295
+---       runtime: cycle=2.0M, allocs=120.8k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+66191b
+=== RUN   TestScenario11BoundedHistoryAndAssetCap
+--- PASS: TestScenario11BoundedHistoryAndAssetCap (0.00s)
+--- GAS:  7891290
+---       runtime: cycle=7.9M, allocs=983.8k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+136711b
+=== RUN   TestScenario12RenderReflectsClearedFlowAndDirectCallerRequired
+--- PASS: TestScenario12RenderReflectsClearedFlowAndDirectCallerRequired (0.00s)
+--- GAS:  12758870
+---       runtime: cycle=12.7M, allocs=379.3k(0.00%), storage: gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:+69332b
+ok      . 	0.88s
