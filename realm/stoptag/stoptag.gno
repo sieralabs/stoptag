@@ -1,4 +1,4 @@
-package stoptag
+package stoptagapp
 
 import (
 	"chain"
