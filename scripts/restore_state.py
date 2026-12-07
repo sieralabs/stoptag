@@ -182,9 +182,14 @@ def required_signing_keys(args, snapshot):
     required = [("admin", args.admin_key)]
     if any(asset.get("status") == "REPAIR_RECORDED" for asset in snapshot["assets"]):
         required.append(("maintainer", args.maintainer_key))
+    return required
+
+
+def unique_signing_keys(args, snapshot):
+    """Deduplicated role/key-name pairs for one offline signature per key."""
     deduped = []
     seen = set()
-    for role, key_name in required:
+    for role, key_name in required_signing_keys(args, snapshot):
         if key_name not in seen:
             seen.add(key_name)
             deduped.append((role, key_name))
@@ -203,7 +208,7 @@ def validate_restore_keys(args, snapshot):
 def validate_restore_signatures(args, snapshot, password):
     """Check offline that the password unlocks every required signing key."""
     with tempfile.TemporaryDirectory(prefix="stoptag-signcheck-") as tmpdir:
-        for role, key_name in required_signing_keys(args, snapshot):
+        for role, key_name in unique_signing_keys(args, snapshot):
             unsigned = Path(tmpdir, f"{role}-unsigned.json")
             signed = Path(tmpdir, f"{role}-signed.json")
             cmd = ["gnokey", "maketx", "call", key_name]
