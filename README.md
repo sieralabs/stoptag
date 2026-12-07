@@ -64,6 +64,37 @@ gnokey query vm/qeval \
   -data "$PKG.GetAssetStatus(\"av-tripod-01\")" \
   -remote "$RPC"
 ```
+### State migration
+
+The admin deployment uses `private = true`, so its creator can re-upload a
+fix to the same path. A re-upload restarts the package globals: it wipes the
+asset set, the configured roles, the revision numbers and the transition
+history. Export the state **before** any re-upload and restore it after:
+
+```sh
+python3 scripts/export_state.py --out evidence/state-20261207.json
+# ... re-upload the fixed package to the same path, wait until it is live ...
+export STOPTAG_KEY_PASSWORD=$(cat /root/.gno/stoptag-keys.pass)
+python3 scripts/restore_state.py evidence/state-20261207.json --dry-run
+python3 scripts/restore_state.py evidence/state-20261207.json
+```
+
+`export_state.py` is read-only (only `vm/qeval` queries) and writes a JSON
+snapshot of the roles and every asset (status, borrower, fault/repair info,
+revision and history). `restore_state.py` re-applies the roles with
+`Initialize` (or `ConfigureRoles` if the package is already initialized),
+re-registers every asset, and drives each one back to its snapshotted
+status: `AVAILABLE` needs nothing more, `CHECKED_OUT` is re-issued to the
+recorded borrower, `HELD` is re-held with the recorded fault code (or `1`
+when none was recorded), and `REPAIR_RECORDED` is re-held and re-repaired
+with the recorded codes. `--dry-run` validates every call with
+`-simulate only` and broadcasts nothing.
+
+Honest limitation: a restore recovers the asset set, the roles and the
+current statuses, but **not** the revision numbers (a freshly registered
+asset starts at revision `1`) and **not** the transition history (the new
+package starts with an empty history). The snapshot keeps the old revisions
+and history as evidence; they are not restorable on-chain.
 
 ---
 
