@@ -8,7 +8,7 @@ PATH        := $(GNO_DIR)/bin:$(PATH)
 export GNOROOT PATH
 
 REALM   := ./realm
-PKGPATH := gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag
+PKGPATH := gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp
 
 ONYX_RPC   := https://rpc.onyx.testnets.gno.land:443
 ONYX_CHAIN := onyx-1
@@ -53,6 +53,6 @@ onyx-status: ## Print the onyx-1 chain id, latest height and block time
 	curl -fsS $(subst :443,,$(ONYX_RPC))/status | jq '.result | {network: .node_info.network, height: .sync_info.latest_block_height, time: .sync_info.latest_block_time, catching_up: .sync_info.catching_up}'
 
 onyx-simulate-deploy: ## Simulate the Onyx deploy with KEY (default stoptag-admin); broadcasts nothing
-	gnokey maketx addpkg -pkgpath $(PKGPATH) -pkgdir $(REALM) \
+	gnokey maketx addpkg -pkgpath $(PKGPATH) -pkgdir ./realm/stoptag \
 		-gas-fee 100000ugnot -gas-wanted 100000000 \
-		-chainid $(ONYX_CHAIN) -remote $(ONYX_RPC) -simulate only $(KEY)
+		-chainid $(ONYX_CHAIN) -remote $(ONYX_RPC) -simulate only -insecure-password-stdin $(KEY)

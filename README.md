@@ -36,11 +36,12 @@ StopTag is deployed and queryable on the Onyx testnet (`onyx-1`). The implementa
 
 | Deployment | Package path | Chain status | Live proof |
 | --- | --- | --- | --- |
+| Admin deployment | `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp` | `live`, enabled at height `1684085` | [asset `av-tripod-01`](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/av-tripod-01) |
 | Repository module path | `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag` | `live`, enabled at height `1652486` | [asset `l296510308-s02`](https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/l296510308-s02) |
 | Final reviewed demo | `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602` | `live`, enabled at height `1653196` | [asset `l296512602-s02`](https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s02) |
 | Framework scaffold | `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag` | `live`, enabled at height `1658005` | [realm index](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag) |
 
-Onyx packages are immutable after activation. The repository module path was activated during the first live rehearsal; the final reviewed implementation code was then activated at the generated `stoptagdemo96512602` path. Use the final reviewed demo links for the submission demo. The `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` deployment contains the framework scaffold from `realm/`: read-only queries, role queries and `Render` work, while its lifecycle writes intentionally reject because that scaffold is not the submission implementation. All three paths remain publicly queryable.
+Onyx packages are immutable after activation. The repository module path was activated during the first live rehearsal; the final reviewed implementation code was then activated at the generated `stoptagdemo96512602` path. Use the admin deployment links for the submission demo. The `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` deployment contains the framework scaffold from `realm/`: read-only queries, role queries and `Render` work, while its lifecycle writes intentionally reject because that scaffold is not the submission implementation. All four paths remain publicly queryable. The admin deployment at `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp` is the same implementation deployed under the admin key with `private = true`, so its creator can re-upload a fix to the same path; it is the canonical deployment for the submission.
 
 Live query results on 2026-12-06:
 
@@ -50,15 +51,17 @@ Live query results on 2026-12-06:
 - Final reviewed demo asset `l296512602-s02` is `AVAILABLE` at revision `5`, last updated at `2026-12-05T23:23:32Z` in block `1653306`; its page shows repair revision `4`, the maintainer's repair attestation, and the inspector's clearance attestation.
 - Framework scaffold path: `vm/qpkgmeta_json` returned `status: live`, creator `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq`, height `1658005`; deployment transaction `nQxaFtHZdJN20zZm790iVgkNBM1B2ubeLnBy1uaMHq4=` used `78,897,805` gas.
 - Framework scaffold query proof: `Labels()` returned an empty list before registration, `RolesOf("g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq")` returned `"admin"`, `Render("")` returned the public index, and the index URL returned HTTP 200 at `https://onyx.testnets.gno.land:443/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag`.
+- Admin deployment (2026-12-07): `vm/qpkgmeta_json` returned `status: live`, creator `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq`, height `1684085`; deployment transaction `gymhn22OS3AdUHmXP52xi1LTjPP2w9HoyGYNSWEZ3gU=` used `32,932,001` gas and locked a `3,786,400ugnot` deposit.
+- Admin deployment E2E: `Initialize` (tx `5VjUAPms5/iCwxSURg+XXDwBjIFkQ68qiSI9mXmRugY=`, `4,618,899` gas), `RegisterAsset("av-tripod-01")` (tx `d4m0MrihOGXSGzf97dJab4vfExpMb0AXHkW9eWLdtk8=`), `IssueAsset` to the borrower (tx `PW22izeHj2fkZ6CZYPdVmTBbgrqhJzpc+xbYT+EvXNo=`), `ReturnAsset` by the borrower (tx `+27ZmCC/c0YZLP0devnuEMNWREG1EXJ6lwQWGEJp0fE=`); the asset ended `AVAILABLE` at revision `3`, and both the index and the asset page returned HTTP 200 at `https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp`.
 
 Example query:
 
 ```sh
 RPC=https://rpc.onyx.testnets.gno.land:443
-PKG=gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602
+PKG=gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp
 
 gnokey query vm/qeval \
-  -data "$PKG.GetAssetStatus(\"l296512602-s02\")" \
+  -data "$PKG.GetAssetStatus(\"av-tripod-01\")" \
   -remote "$RPC"
 ```
 
@@ -103,11 +106,11 @@ The live implementation uses one signer address for each operational role. The a
 
 | Role | Live signer | Can |
 | --- | --- | --- |
-| admin | `g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77` | initialize the realm, configure roles, register assets |
-| desk | `g1lme3l869974txn3p6hx50k5vkd0daeu7knnygm` | issue available assets, place assets on hold |
-| maintainer | `g1hy0feffpkdzhy5ck4659lezv8yycrsm52dxf5e` | record repairs, report follow-up faults |
-| inspector | `g1r3s5suwkmst6zfca6s6uemm0t2t9qfm8dykzg2` | clear exact repair revisions |
-| borrower | assigned per issue, for example `g1zv3k0dt6jntqs74ezxj4rvhvh5qgu4w8urw43s` | return the asset and report the fault code at return |
+| admin | `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` | initialize the realm, configure roles, register assets |
+| desk | `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` | issue available assets, place assets on hold |
+| maintainer | `g1p7p9u0rwqq9wa2sj24p2let53enzeeqljrw8f5` | record repairs, report follow-up faults |
+| inspector | `g15dy5znymt7pz3qf3w7vhjrtng0lkyy4phumgs2` | clear exact repair revisions |
+| borrower | assigned per issue, for example `g1pfjj5w3jeafx2succp6zregq7mccs86e4w7uqs` | return the asset and report the fault code at return |
 
 The signer who recorded a repair cannot clear it, even if that signer is temporarily assigned the inspector role. This separation is enforced on chain.
 
@@ -115,7 +118,7 @@ The signer who recorded a repair cannot clear it, even if that signer is tempora
 
 ## Realm API
 
-Implementation module: `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag` in [`realm/stoptag/gnomod.toml`](realm/stoptag/gnomod.toml).
+Implementation module: `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp` in [`realm/stoptag/gnomod.toml`](realm/stoptag/gnomod.toml).
 
 ### Administrative writes
 
@@ -164,9 +167,9 @@ Implementation module: `gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stop
 | `asset/<asset-id>` | one asset's current state, attestations and recent transitions |
 | anything else | a fixed unknown-path message; path input is not echoed |
 
-QR labels can point directly to an asset page. Final reviewed demo example:
+QR labels can point directly to an asset page. Admin deployment example:
 
-<https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s02>
+<https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/av-tripod-01>
 
 The index generates status links using the actual deployed package path, so generated demo deployments do not link back to the source module path.
 
@@ -252,21 +255,21 @@ Then use gnoweb or `gnokey` against the local chain. The realm must be initializ
 
 ## Use the realm
 
-The examples below use the final reviewed demo deployment. Replace the package path, asset ID, borrower and key names for another deployment.
+The examples below use the admin deployment. Replace the package path, asset ID, borrower and key names for another deployment.
 
 ```sh
 RPC=https://rpc.onyx.testnets.gno.land:443
 CHAIN=onyx-1
-PKG=gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602
+PKG=gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp
 
 # Read status without a wallet.
 gnokey query vm/qeval \
-  -data "$PKG.GetAssetStatus(\"l296512602-s02\")" \
+  -data "$PKG.GetAssetStatus(\"av-tripod-01\")" \
   -remote "$RPC"
 
 # Read the walletless Markdown status page.
 gnokey query vm/qeval \
-  -data "$PKG.Render(\"asset/l296512602-s02\")" \
+  -data "$PKG.Render(\"asset/av-tripod-01\")" \
   -remote "$RPC"
 ```
 
