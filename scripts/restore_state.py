@@ -17,11 +17,12 @@ silently lose that checkout.
 Staging desk: while the restore runs, the desk role is held by the admin
 (a staging desk controlled by the migration operator). Assets are
 registered and driven to their target statuses with the staging desk,
-so a held or faulty asset is never left AVAILABLE under the operational
-desk where it could be checked out before its hold is restored. The
-snapshotted operational desk is installed with ConfigureRoles only
-after every asset is restored and verified, and it is put back even if
-the restore fails midway.
+so the operational desk cannot issue an asset while its hold or repair
+is being restored. The snapshotted operational desk is installed with
+ConfigureRoles only after every asset is restored. Cleanup tries to put
+it back even if the restore fails midway, but a failed restore can still
+leave an asset AVAILABLE or HELD before its target transition; keep
+writes stopped until recovery and verification complete.
 
 Repair attestation: a REPAIR_RECORDED asset is only restored when the
 snapshot's repairer is the snapshot's maintainer, so the repair is
@@ -29,6 +30,13 @@ reattested under the same identity. If the repairer changed roles (for
 example the old maintainer is now the inspector), the restore REFUSES
 that asset instead of reattesting the repair under a different key,
 which would let the original repairer clear their own repair.
+
+Key requirements: the operator keybase must contain the admin key
+selected by --admin-key, with an address matching the snapshot admin.
+When any snapshot asset is REPAIR_RECORDED, it must also contain the
+maintainer key selected by --maintainer-key, with an address matching
+the snapshot maintainer. These keys are checked before even the dry-run
+chain starts; STOPTAG_KEY_PASSWORD only unlocks them.
 
 What it CANNOT restore (honest limitation): revision numbers (a freshly
 registered asset starts at revision 1) and the transition history (the
@@ -42,10 +50,11 @@ skipped when already at its target status (RegisterAsset is only called
 for absent assets).
 
 --dry-run validates the whole restore on a disposable local gnodev
-chain (stateful: each step sees the previous step's state) and
-broadcasts nothing to Onyx. It is the only dry-run mode; per-call
-simulation cannot validate dependent calls, because a simulated
-Initialize does not persist for the next RegisterAsset.
+chain under the exact target package path (stateful: each step sees the
+previous step's state) and broadcasts nothing to Onyx. It is the only
+dry-run mode; per-call simulation cannot validate dependent calls,
+because a simulated Initialize does not persist for the next
+RegisterAsset.
 
 Usage:
     export STOPTAG_KEY_PASSWORD=<redacted>
@@ -127,6 +136,54 @@ def parse_roles(rendered):
         m = re.search(rf"- {label}: `(g1[a-z0-9]+)`", rendered)
         roles[key] = m.group(1) if m else ""
     return roles
+
+
+def keybase_addresses(home):
+    """Key name to address mapping from the operator's gnokey keybase."""
+    cmd = ["gnokey", "list"]
+    if home:
+        cmd += ["-home", home]
+    try:
+        rc, out = run(cmd)
+    except FileNotFoundError:
+        raise SystemExit("gnokey is not on PATH; install the pinned toolchain with make toolchain")
+    if rc != 0:
+        raise SystemExit("could not list the gnokey keybase: " + out[-500:])
+    addresses = {}
+    for line in out.splitlines():
+        m = re.match(r"\s*\d+\.\s+(\S+)\s+\([^)]*\)\s+-\s+addr:\s+(g1[a-z0-9]+)", line)
+        if m:
+            addresses[m.group(1)] = m.group(2)
+    return addresses
+
+
+def require_key_address(addresses, key_name, flag, role, expected):
+    """Fail before any chain write when a required signing key is unusable."""
+    actual = addresses.get(key_name)
+    if not actual:
+        raise SystemExit(
+            f"missing {role} signing key {key_name!r} ({flag}) in the gnokey keybase; "
+            f"the restore cannot sign {role} transactions. Import the key whose address "
+            f"is {expected}, or select its key name with {flag}"
+        )
+    if actual != expected:
+        raise SystemExit(
+            f"{role} signing key {key_name!r} ({flag}) has address {actual}, "
+            f"but the snapshot {role} is {expected}; import the matching key or "
+            f"select the right key name with {flag}"
+        )
+
+
+def validate_restore_keys(args, snapshot):
+    """Validate required local signing keys before a dry run or live restore."""
+    addresses = keybase_addresses(args.home)
+    roles = snapshot["roles"]
+    require_key_address(addresses, args.admin_key, "--admin-key", "admin", roles.get("admin", ""))
+    if any(asset.get("status") == "REPAIR_RECORDED" for asset in snapshot["assets"]):
+        require_key_address(
+            addresses, args.maintainer_key, "--maintainer-key", "maintainer",
+            roles.get("maintainer", ""),
+        )
 
 
 def free_port():
@@ -252,6 +309,11 @@ class Restorer:
     def status(self, asset_id):
         return qeval(self.pkg, f'GetAssetStatus("{asset_id}")', self.rpc)
 
+    def borrower(self, asset_id):
+        page = qeval(self.pkg, f'Render("asset/{asset_id}")', self.rpc)
+        m = re.search(r"- Recorded borrower: `(g1[a-z0-9]+)`", page)
+        return m.group(1) if m else ""
+
     def ensure_roles(self, roles):
         """Initialize a fresh package, or stage the desk on a live one.
 
@@ -331,9 +393,10 @@ class Restorer:
                 f"{asset_id}: repair was attested by {repairer}, but the restore "
                 f"would reattest it under the current maintainer {maintainer}; "
                 "refusing — reattesting under a different key would let the "
-                "original repairer clear their own repair. Resolve manually: "
-                "have the original repairer re-record the repair after the "
-                "restore, or clear it and start the repair over."
+                "original repairer clear their own repair. Rerunning the unchanged "
+                "snapshot will refuse again; follow the explicit repair-mismatch "
+                "recovery procedure in README 'State migration' using a separate "
+                "migration input and temporary role assignment."
             )
 
     def drive_to(self, asset, target):
@@ -388,7 +451,26 @@ class Restorer:
             return
         print(f"{asset_id} already registered at {current}; target is {target}", flush=True)
         if current == target:
+            if target == "CHECKED_OUT":
+                expected_borrower = asset.get("borrower") or ""
+                live_borrower = self.borrower(asset_id)
+                if live_borrower != expected_borrower:
+                    raise SystemExit(
+                        f"{asset_id}: already CHECKED_OUT to {live_borrower or 'no recorded borrower'}, "
+                        f"but the snapshot borrower is {expected_borrower or 'missing'}; refusing to "
+                        "treat the checkout as restored"
+                    )
             print(f"{asset_id} already at target status; skipping", flush=True)
+            return
+        if target == "REPAIR_RECORDED" and current == "HELD":
+            repair = asset.get("repair_code") or 1
+            rev = self.revision(asset_id)
+            ok, _, err = self.tx(
+                self.keys["maintainer"], "RecordRepair", [asset_id, rev, repair],
+                f"RecordRepair {asset_id} (repair {repair})",
+            )
+            if not ok:
+                raise SystemExit(f"RecordRepair {asset_id} failed: " + err)
             return
         if current != "AVAILABLE":
             raise SystemExit(
@@ -405,6 +487,14 @@ class Restorer:
                 raise SystemExit(
                     f"verify failed: {asset['id']} is {current}, expected {asset['status']}"
                 )
+            if asset["status"] == "CHECKED_OUT":
+                expected_borrower = asset.get("borrower") or ""
+                live_borrower = self.borrower(asset["id"])
+                if live_borrower != expected_borrower:
+                    raise SystemExit(
+                        f"verify failed: {asset['id']} borrower is {live_borrower or 'missing'}, "
+                        f"expected {expected_borrower or 'missing'}"
+                    )
         index = qeval(self.pkg, 'Render("")', self.rpc)
         live_roles = parse_roles(index)
         for key in ("admin", "desk", "maintainer", "inspector"):
@@ -432,6 +522,17 @@ class Restorer:
                 flush=True,
             )
 
+    def _finalize_best_effort(self, roles):
+        try:
+            self.finalize_roles(roles)
+        except (Exception, SystemExit) as exc:
+            print(
+                "WARNING: could not install the operational desk role during "
+                f"cleanup ({exc}); the original restore error or result still "
+                "applies — fix the roles with ConfigureRoles before resuming writes",
+                file=sys.stderr,
+            )
+
     def run(self, snapshot):
         self.roles = snapshot["roles"]
         self._check_maintenance(snapshot)
@@ -439,12 +540,11 @@ class Restorer:
             self.ensure_roles(snapshot["roles"])
             for asset in snapshot["assets"]:
                 self.restore_asset(asset)
-            self.finalize_roles(snapshot["roles"])
-            self.verify(snapshot)
-        except SystemExit:
-            # Best effort: do not leave the staging desk installed.
-            self.finalize_roles(snapshot["roles"])
-            raise
+        finally:
+            # Best effort: do not leave the staging desk installed, including
+            # when a command timeout escapes as a non-SystemExit exception.
+            self._finalize_best_effort(snapshot["roles"])
+        self.verify(snapshot)
         print("\nRestore summary:", flush=True)
         for note, ok, txh, err in self.plan:
             print(f"  {'OK  ' if ok else 'FAIL'} {note} {txh or err[:100]}", flush=True)
@@ -455,13 +555,40 @@ class Restorer:
             print("dry-run complete: all calls executed on a disposable local chain, nothing broadcast to Onyx", flush=True)
 
 
-def read_module_path(realm_dir):
-    """Package path from realm/stoptag/gnomod.toml (module = ...)."""
-    text = Path(realm_dir, "gnomod.toml").read_text()
-    m = re.search(r'^module\s*=\s*"([^"]+)"', text, re.M)
-    if not m:
-        raise SystemExit(f"could not read module path from {realm_dir}/gnomod.toml")
-    return m.group(1)
+def prepare_local_realm(realm_dir, pkg):
+    """Copy the realm into a temporary module at the requested package path.
+
+    Initialize derives its required admin from the package path, so a dry run
+    must load the realm under the exact target path instead of the repository's
+    default namespace.
+    """
+    match = re.fullmatch(r"gno\.land/r/(g1[a-z0-9]+)/([A-Za-z_][A-Za-z0-9_]*)", pkg)
+    if not match:
+        raise SystemExit(
+            f"dry-run requires an address-namespaced package path like "
+            f"gno.land/r/<admin-address>/<package>; got {pkg!r}"
+        )
+    package_name = match.group(2)
+    tmp = tempfile.TemporaryDirectory(prefix="stoptag-realm-")
+    dest = Path(tmp.name) / "realm"
+    shutil.copytree(realm_dir, dest)
+
+    gnomod = dest / "gnomod.toml"
+    text = gnomod.read_text()
+    text, count = re.subn(r'^module\s*=\s*"[^"]+"', f'module = "{pkg}"', text, count=1, flags=re.M)
+    if count != 1:
+        tmp.cleanup()
+        raise SystemExit(f"could not update module path in {gnomod}")
+    gnomod.write_text(text)
+
+    for source in dest.glob("*.gno"):
+        text = source.read_text()
+        text, count = re.subn(r"^package\s+\w+", f"package {package_name}", text, count=1, flags=re.M)
+        if count != 1:
+            tmp.cleanup()
+            raise SystemExit(f"could not update package declaration in {source}")
+        source.write_text(text)
+    return tmp, dest
 
 
 def main():
@@ -492,25 +619,21 @@ def main():
             f"warning: snapshot is from {snapshot.get('package')} but restoring into {args.pkg}",
             file=sys.stderr,
         )
+    validate_restore_keys(args, snapshot)
     password = os.environ.get(args.password_env, "")
     if not password:
         raise SystemExit(f"set {args.password_env} (the key password) before running")
 
     if args.dry_run:
         # Stateful dry-run: the whole restore executes for real against a
-        # disposable local chain, so dependent calls see prior state.
+        # disposable local chain, so dependent calls see prior state. The
+        # realm is loaded under the exact requested package path because
+        # Initialize derives the admin namespace from that path.
         repo_root = Path(__file__).resolve().parent.parent
         realm_dir = repo_root / "realm" / "stoptag"
-        local_pkg = read_module_path(realm_dir)
-        if local_pkg != args.pkg:
-            print(
-                f"note: dry-run validates against the local package {local_pkg} "
-                f"(target was {args.pkg})",
-                file=sys.stderr,
-            )
+        tmp_realm, local_realm_dir = prepare_local_realm(realm_dir, args.pkg)
         role_addresses = [snapshot["roles"].get(k, "") for k in ("admin", "desk", "maintainer", "inspector")]
-        with LocalChain(realm_dir, repo_root, role_addresses) as local_rpc:
-            args.pkg = local_pkg
+        with tmp_realm, LocalChain(local_realm_dir, repo_root, role_addresses) as local_rpc:
             args.rpc = local_rpc
             args.chainid = "dev"
             Restorer(args, password).run(snapshot)

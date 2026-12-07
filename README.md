@@ -85,13 +85,24 @@ is the latest one.
 ```sh
 # 1. Stop all writes, drain pending transactions, then export.
 python3 scripts/export_state.py --out evidence/state-20261207.json
-# 2. Re-upload the fixed package to the same path, wait until it is live.
-# 3. Validate the whole restore on a disposable local chain first.
+# 2. Validate the whole restore on a disposable local chain BEFORE re-uploading.
 export STOPTAG_KEY_PASSWORD=<redacted>
 python3 scripts/restore_state.py evidence/state-20261207.json --dry-run --confirm-maintenance
+# 3. Re-upload the fixed package to the same path, wait until it is live.
 # 4. Restore for real, then verify before resuming writes.
 python3 scripts/restore_state.py evidence/state-20261207.json --confirm-maintenance
 ```
+
+The operator's keybase must contain the admin key selected by
+`--admin-key` (default `stoptag-admin`), and that key's address must
+match the snapshot admin. If any snapshot asset is `REPAIR_RECORDED`,
+the keybase must also contain the maintainer key selected by
+`--maintainer-key` (default `stoptag-maintainer`), and that key's
+address must match the snapshot maintainer. `STOPTAG_KEY_PASSWORD` only
+unlocks those keys; it does not provide or select them. The restore
+checks the required keys and addresses before starting even the dry-run
+chain, so a missing maintainer key is found before the live package is
+re-uploaded and its state is wiped.
 
 `export_state.py` is read-only (only `vm/qeval` queries, plus one
 `/status` read for the export height) and writes a JSON snapshot of the
@@ -112,30 +123,70 @@ nothing more, `CHECKED_OUT` is re-issued to the recorded borrower,
 recorded), and `REPAIR_RECORDED` is re-held and re-repaired with the
 recorded codes. It checks each asset's live status before registering
 it, so re-running the same snapshot skips assets that are already at
-their target status instead of failing on the asset cap. `--dry-run`
-executes the whole restore on a disposable local `gnodev` chain (stateful:
-each step sees the previous step's state) and broadcasts nothing to
-Onyx; per-call simulation cannot validate dependent calls, so it is not
-used.
+their target status instead of failing on the asset cap. A rerun also
+verifies the borrower of an existing `CHECKED_OUT` asset, and when the
+target is `REPAIR_RECORDED` but a previous run stopped at `HELD`, it
+resumes by recording the repair from the snapshot at the current live
+revision. `--dry-run` executes the whole restore on a disposable local
+`gnodev` chain under the exact target package path (stateful: each step
+sees the previous step's state) and broadcasts nothing to Onyx; per-call
+simulation cannot validate dependent calls, so it is not used.
 
 Two safety rules the restore enforces:
 
 - **Staging desk.** While the restore runs, the desk role is held by the
   admin (a staging desk controlled by the migration operator). Assets
   are registered and driven to their target statuses with the staging
-  desk, so a held or faulty asset is never left `AVAILABLE` under the
-  operational desk where it could be checked out before its hold is
-  restored. The snapshotted operational desk is installed with
-  `ConfigureRoles` only after every asset is restored and verified, and
-  it is put back even if the restore fails midway.
+  desk, so the operational desk cannot issue an asset while its hold or
+  repair is being restored. The snapshotted operational desk is installed
+  with `ConfigureRoles` only after every asset is restored, and cleanup
+  tries to put it back even if the restore fails midway. That cleanup is
+  not a correctness guarantee: if registration succeeds but a later
+  `PlaceHold` or `RecordRepair` fails, the operational desk can be
+  reinstalled while that asset is still `AVAILABLE` or only `HELD`. A
+  failed restore is therefore still inside the maintenance window. Keep
+  ALL writes stopped, inspect the restore summary and live asset state,
+  finish the rerun or manual recovery below (or re-upload and start
+  again), and resume writes only after a verification pass.
 - **Repair attestation.** A `REPAIR_RECORDED` asset is only restored
-  when the snapshot's repairer is the snapshot's maintainer, so the
-  repair is reattested under the same identity. If the repairer changed
-  roles (for example the old maintainer is now the inspector), the
-  restore refuses that asset instead of reattesting the repair under a
-  different key, which would let the original repairer clear their own
-  repair. Resolve it manually: have the original repairer re-record the
-  repair after the restore, or clear it and start the repair over.
+  automatically when the snapshot's repairer is the snapshot's
+  maintainer, so the repair is reattested under the same identity. If
+  role rotation made them different (for example the original repairer
+  is now the inspector), the restore refuses that asset before
+  registering it. No pending repair exists at that point, so `ClearRepair`
+  is not the first recovery step, and rerunning the unchanged snapshot
+  refuses at the same point by design. Recover explicitly while writes
+  remain stopped:
+
+  1. Copy the exported snapshot to a separate migration input file. Keep
+     the original export unchanged as evidence.
+  2. Choose a temporary inspector `X` who is not the original repairer
+     `M`, and use the admin key to `ConfigureRoles` with desk set to the
+     admin, maintainer set to the snapshot maintainer `N`, and inspector
+     set to `X`. This is how the maintainer role is established for the
+     manual repair: `N` signs the repair, not `M`.
+  3. Register the refused asset with the admin key. Query its revision
+     (it starts at `1`), place the hold with the snapshot fault code
+     using the staged desk (the admin while desk=admin), query the new
+     revision, then record the repair with the snapshot repair code
+     using maintainer key `N`. Use the normal `gnokey maketx call` form
+     from "Use the realm" and the exact current revision for each write.
+  4. If `X` may remain the inspector, update the migration input's
+     `roles.inspector` to `X` and its asset `repairer` to `N`, because
+     the new chain contains a new attestation by `N`. Rerun the restore
+     with that migration input: the asset is already at its target
+     status, the remaining assets are restored, the adjusted roles are
+     installed, and verification checks that intended final state. The
+     final inspector deliberately differs from the original export.
+  5. If the original inspector `M` must remain, use temporary inspector
+     `X` to clear the temporary repair at its exact repair revision,
+     place a fresh hold, and have `N` record a new repair only when `N`
+     actually attests that repair. Update the migration input's asset
+     `repairer` to `N` (and `repair_code` if the new repair differs),
+     then rerun the restore with that migration input to finish the
+     remaining assets, reinstall the snapshot roles, and verify. This is
+     a new repair attested by `N`, not preservation of `M`'s historical
+     attestation; the unchanged export is the evidence of the old one.
 
 Honest limitation: a restore recovers the asset set, the roles and the
 current statuses, but **not** the revision numbers (a freshly registered
