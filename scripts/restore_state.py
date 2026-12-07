@@ -36,7 +36,8 @@ selected by --admin-key, with an address matching the snapshot admin.
 When any snapshot asset is REPAIR_RECORDED, it must also contain the
 maintainer key selected by --maintainer-key, with an address matching
 the snapshot maintainer. These keys are checked before even the dry-run
-chain starts; STOPTAG_KEY_PASSWORD only unlocks them.
+chain starts, and each must sign an offline dummy transaction with
+STOPTAG_KEY_PASSWORD (broadcasting nothing) before any restore proceeds.
 
 What it CANNOT restore (honest limitation): revision numbers (a freshly
 registered asset starts at revision 1) and the transition history (the
@@ -47,7 +48,9 @@ The restore is idempotent where the realm allows it: if the package is
 already initialized, roles are re-applied with ConfigureRoles; if an
 asset is already registered, its live status is checked first and it is
 skipped when already at its target status (RegisterAsset is only called
-for absent assets).
+for absent assets). A CHECKED_OUT skip verifies the live borrower, and
+a HELD-to-REPAIR_RECORDED rerun verifies that the live fault code
+matches the snapshot before signing the repair.
 
 --dry-run validates the whole restore on a disposable local gnodev
 chain under the exact target package path (stateful: each step sees the
@@ -174,16 +177,61 @@ def require_key_address(addresses, key_name, flag, role, expected):
         )
 
 
+def required_signing_keys(args, snapshot):
+    """Role/key-name pairs the restore must be able to sign with."""
+    required = [("admin", args.admin_key)]
+    if any(asset.get("status") == "REPAIR_RECORDED" for asset in snapshot["assets"]):
+        required.append(("maintainer", args.maintainer_key))
+    deduped = []
+    seen = set()
+    for role, key_name in required:
+        if key_name not in seen:
+            seen.add(key_name)
+            deduped.append((role, key_name))
+    return deduped
+
+
 def validate_restore_keys(args, snapshot):
     """Validate required local signing keys before a dry run or live restore."""
     addresses = keybase_addresses(args.home)
     roles = snapshot["roles"]
-    require_key_address(addresses, args.admin_key, "--admin-key", "admin", roles.get("admin", ""))
-    if any(asset.get("status") == "REPAIR_RECORDED" for asset in snapshot["assets"]):
-        require_key_address(
-            addresses, args.maintainer_key, "--maintainer-key", "maintainer",
-            roles.get("maintainer", ""),
-        )
+    flags = {"admin": "--admin-key", "maintainer": "--maintainer-key"}
+    for role, key_name in required_signing_keys(args, snapshot):
+        require_key_address(addresses, key_name, flags[role], role, roles.get(role, ""))
+
+
+def validate_restore_signatures(args, snapshot, password):
+    """Check offline that the password unlocks every required signing key."""
+    with tempfile.TemporaryDirectory(prefix="stoptag-signcheck-") as tmpdir:
+        for role, key_name in required_signing_keys(args, snapshot):
+            unsigned = Path(tmpdir, f"{role}-unsigned.json")
+            signed = Path(tmpdir, f"{role}-signed.json")
+            cmd = ["gnokey", "maketx", "call", key_name]
+            if args.home:
+                cmd += ["-home", args.home]
+            cmd += [
+                "-pkgpath", args.pkg, "-func", "Render", "-args", "",
+                "-gas-fee", GAS_FEE, "-gas-wanted", GAS_WANTED,
+                "-chainid", args.chainid, "-broadcast=false",
+            ]
+            rc, out = run(cmd)
+            if rc != 0:
+                raise SystemExit(f"could not compose the offline {role} signing check: " + out[-500:])
+            unsigned.write_text(out)
+            cmd = ["gnokey", "sign", key_name]
+            if args.home:
+                cmd += ["-home", args.home]
+            cmd += [
+                "-insecure-password-stdin", "-tx-path", str(unsigned),
+                "-chainid", args.chainid, "-output-document", str(signed),
+            ]
+            rc, out = run(cmd, input_text=password + "\n")
+            if rc != 0:
+                raise SystemExit(
+                    f"{role} signing key {key_name!r} could not sign with "
+                    f"{args.password_env}; check that the password unlocks this key "
+                    "before re-uploading the live package"
+                )
 
 
 def free_port():
@@ -313,6 +361,11 @@ class Restorer:
         page = qeval(self.pkg, f'Render("asset/{asset_id}")', self.rpc)
         m = re.search(r"- Recorded borrower: `(g1[a-z0-9]+)`", page)
         return m.group(1) if m else ""
+
+    def fault_code(self, asset_id):
+        page = qeval(self.pkg, f'Render("asset/{asset_id}")', self.rpc)
+        m = re.search(r"- Fault code: `(\d+)`", page)
+        return int(m.group(1)) if m else 0
 
     def ensure_roles(self, roles):
         """Initialize a fresh package, or stage the desk on a live one.
@@ -472,6 +525,14 @@ class Restorer:
             print(f"{asset_id} already at target status; skipping", flush=True)
             return
         if target == "REPAIR_RECORDED" and current == "HELD":
+            fault = asset.get("fault_code") or 1
+            live_fault = self.fault_code(asset_id)
+            if live_fault != fault:
+                raise SystemExit(
+                    f"{asset_id}: live HELD fault code is {live_fault}, but the snapshot "
+                    f"fault code is {fault}; refusing to record a repair against a hold "
+                    "that may not belong to this migration"
+                )
             repair = asset.get("repair_code") or 1
             rev = self.revision(asset_id)
             ok, _, err = self.tx(
@@ -632,6 +693,7 @@ def main():
     password = os.environ.get(args.password_env, "")
     if not password:
         raise SystemExit(f"set {args.password_env} (the key password) before running")
+    validate_restore_signatures(args, snapshot, password)
 
     if args.dry_run:
         # Stateful dry-run: the whole restore executes for real against a

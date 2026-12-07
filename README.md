@@ -99,14 +99,25 @@ repairer differs from its snapshot maintainer, the pre-re-upload dry run
 must stop at the documented repair-attestation refusal. That refusal is
 the exit signal for the mismatch case; it does **not** validate the
 refused asset or any assets listed after it, and it is not a successful
-dry run. Either abort before the re-upload, or explicitly continue with
-the manual recovery below. Manual registration cannot happen before the
-re-upload because the live package already holds that asset. If
-continuing, keep writes stopped, re-upload, run the real restore once
-with the original snapshot so it initializes the package and restores
-assets until the same expected refusal, perform the manual recovery on
-the re-uploaded package, then rerun the restore with the adjusted
-migration input to finish the remaining assets and verify.
+dry run. Either abort before the re-upload, or plan the manual recovery
+below and create the adjusted migration input in advance. Keep the
+original export unchanged as evidence, but run a second pre-re-upload
+dry run with that adjusted copy. That validation copy checks key signing
+and the remaining lifecycle calls under the intended final roles; it
+does not claim the original attestation can be preserved. If this second
+dry run does not pass, abort before the re-upload.
+
+Manual registration cannot happen before the re-upload because the live
+package already holds that asset. If the adjusted dry run passes and the
+operator consciously continues, keep writes stopped, re-upload, run the
+real restore once with the original snapshot so it initializes the
+package and restores assets until the same expected refusal, perform
+the manual recovery on the re-uploaded package, then rerun the restore
+with the adjusted migration input to finish the remaining assets and
+verify. If that rerun stops at another repairer mismatch, repeat the
+same manual recovery for that asset using the latest adjusted migration
+input, then rerun again; repeat until the restore completes and verifies
+successfully.
 
 The operator's keybase must contain the admin key selected by
 `--admin-key` (default `stoptag-admin`), and that key's address must
@@ -116,8 +127,9 @@ the keybase must also contain the maintainer key selected by
 address must match the snapshot maintainer. `STOPTAG_KEY_PASSWORD` only
 unlocks those keys; it does not provide or select them. The restore
 checks the required keys and addresses before starting even the dry-run
-chain, so a missing maintainer key is found before the live package is
-re-uploaded and its state is wiped.
+chain. It then signs an offline dummy transaction with each required key
+(and broadcasts nothing) so a wrong `STOPTAG_KEY_PASSWORD` is also found
+before the live package is re-uploaded and its state is wiped.
 
 `export_state.py` is read-only (only `vm/qeval` queries, plus one
 `/status` read for the export height) and writes a JSON snapshot of the
@@ -142,10 +154,13 @@ their target status instead of failing on the asset cap. A rerun also
 verifies the borrower of an existing `CHECKED_OUT` asset, and when the
 target is `REPAIR_RECORDED` but a previous run stopped at `HELD`, it
 resumes by recording the repair from the snapshot at the current live
-revision. `--dry-run` executes the whole restore on a disposable local
-`gnodev` chain under the exact target package path (stateful: each step
-sees the previous step's state) and broadcasts nothing to Onyx; per-call
-simulation cannot validate dependent calls, so it is not used.
+revision, but only when the live hold's fault code matches the snapshot;
+a different fault code means the hold may not belong to this migration
+and the rerun refuses it. `--dry-run` executes the whole restore on a
+disposable local `gnodev` chain under the exact target package path
+(stateful: each step sees the previous step's state) and broadcasts
+nothing to Onyx; per-call simulation cannot validate dependent calls,
+so it is not used.
 
 Two safety rules the restore enforces:
 
