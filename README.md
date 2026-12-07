@@ -69,26 +69,73 @@ gnokey query vm/qeval \
 The admin deployment uses `private = true`, so its creator can re-upload a
 fix to the same path. A re-upload restarts the package globals: it wipes the
 asset set, the configured roles, the revision numbers and the transition
-history. Export the state **before** any re-upload and restore it after:
+history. Export the state **before** any re-upload and restore it after.
+
+**Maintenance window (mandatory).** A snapshot is only valid if nothing
+was written after it was exported: an asset issued after the export would
+be restored to its older snapshotted status and the accepted checkout
+would be lost. Coordinate ALL writers before the final export — admin,
+desk, maintainer, inspector and every borrower — drain pending
+transactions, and keep writes stopped through the re-upload, the restore
+and verification. Resume writes only after verification succeeds. The
+restore refuses to run without `--confirm-maintenance`, and it records
+the export height in the snapshot so the operator can confirm the export
+is the latest one.
 
 ```sh
+# 1. Stop all writes, drain pending transactions, then export.
 python3 scripts/export_state.py --out evidence/state-20261207.json
-# ... re-upload the fixed package to the same path, wait until it is live ...
-export STOPTAG_KEY_PASSWORD=$(cat /root/.gno/stoptag-keys.pass)
-python3 scripts/restore_state.py evidence/state-20261207.json --dry-run
-python3 scripts/restore_state.py evidence/state-20261207.json
+# 2. Re-upload the fixed package to the same path, wait until it is live.
+# 3. Validate the whole restore on a disposable local chain first.
+export STOPTAG_KEY_PASSWORD=<redacted>
+python3 scripts/restore_state.py evidence/state-20261207.json --dry-run --confirm-maintenance
+# 4. Restore for real, then verify before resuming writes.
+python3 scripts/restore_state.py evidence/state-20261207.json --confirm-maintenance
 ```
 
-`export_state.py` is read-only (only `vm/qeval` queries) and writes a JSON
-snapshot of the roles and every asset (status, borrower, fault/repair info,
-revision and history). `restore_state.py` re-applies the roles with
-`Initialize` (or `ConfigureRoles` if the package is already initialized),
-re-registers every asset, and drives each one back to its snapshotted
-status: `AVAILABLE` needs nothing more, `CHECKED_OUT` is re-issued to the
-recorded borrower, `HELD` is re-held with the recorded fault code (or `1`
-when none was recorded), and `REPAIR_RECORDED` is re-held and re-repaired
-with the recorded codes. `--dry-run` validates every call with
-`-simulate only` and broadcasts nothing.
+`export_state.py` is read-only (only `vm/qeval` queries, plus one
+`/status` read for the export height) and writes a JSON snapshot of the
+roles and every asset (status, borrower, fault/repair info, revision and
+history). Each asset is read with a revision-checked protocol (revision,
+page, status, revision again); the page is accepted only when both
+revision reads match, so the borrower and the status always come from
+one committed state. A mismatch is retried, and if the state keeps
+moving the export fails without writing a snapshot. A snapshot is also
+validated before it is written (a `CHECKED_OUT` asset must have a
+borrower, a `HELD` or `REPAIR_RECORDED` asset must have a fault code, a
+`REPAIR_RECORDED` asset must have a repairer).
+
+`restore_state.py` re-applies the roles and re-registers every asset,
+driving each one back to its snapshotted status: `AVAILABLE` needs
+nothing more, `CHECKED_OUT` is re-issued to the recorded borrower,
+`HELD` is re-held with the recorded fault code (or `1` when none was
+recorded), and `REPAIR_RECORDED` is re-held and re-repaired with the
+recorded codes. It checks each asset's live status before registering
+it, so re-running the same snapshot skips assets that are already at
+their target status instead of failing on the asset cap. `--dry-run`
+executes the whole restore on a disposable local `gnodev` chain (stateful:
+each step sees the previous step's state) and broadcasts nothing to
+Onyx; per-call simulation cannot validate dependent calls, so it is not
+used.
+
+Two safety rules the restore enforces:
+
+- **Staging desk.** While the restore runs, the desk role is held by the
+  admin (a staging desk controlled by the migration operator). Assets
+  are registered and driven to their target statuses with the staging
+  desk, so a held or faulty asset is never left `AVAILABLE` under the
+  operational desk where it could be checked out before its hold is
+  restored. The snapshotted operational desk is installed with
+  `ConfigureRoles` only after every asset is restored and verified, and
+  it is put back even if the restore fails midway.
+- **Repair attestation.** A `REPAIR_RECORDED` asset is only restored
+  when the snapshot's repairer is the snapshot's maintainer, so the
+  repair is reattested under the same identity. If the repairer changed
+  roles (for example the old maintainer is now the inspector), the
+  restore refuses that asset instead of reattesting the repair under a
+  different key, which would let the original repairer clear their own
+  repair. Resolve it manually: have the original repairer re-record the
+  repair after the restore, or clear it and start the repair over.
 
 Honest limitation: a restore recovers the asset set, the roles and the
 current statuses, but **not** the revision numbers (a freshly registered

@@ -1,13 +1,30 @@
 #!/usr/bin/env python3
 """Export StopTag realm state from a live Onyx package to a JSON snapshot.
 
-Read-only: only ``vm/qeval`` queries, nothing is broadcast.
+Read-only: only ``vm/qeval`` queries (plus one ``/status`` read for the
+export height), nothing is broadcast.
 
 Run this BEFORE any private re-upload of the package. A private re-upload
 resets the package globals, so the assets, roles, revisions and history are
 lost unless a snapshot was taken first. Pair with
 ``scripts/restore_state.py`` to put the asset set, roles and current
 statuses back after the re-upload.
+
+Consistency: every asset is read with a revision-checked protocol
+(revision, page, status, revision again). The page is accepted only when
+both revision reads match and the page agrees with them, so the borrower
+and the status always come from one committed state. A mismatch is
+retried a bounded number of times; if the state keeps moving, the export
+fails WITHOUT writing a snapshot. A snapshot is also validated before it
+is written (a CHECKED_OUT asset must have a borrower, a HELD or
+REPAIR_RECORDED asset must have a fault code, a REPAIR_RECORDED asset
+must have a repairer), so a bad snapshot is never published.
+
+Maintenance window: stop ALL writes (admin, desk, maintainer, inspector
+and borrowers) and drain pending transactions BEFORE the final export,
+and keep them stopped through the re-upload and the restore. The snapshot
+records the chain height at export time; the restore refuses to run
+unless the operator confirms the maintenance window was held.
 
 Usage:
     python3 scripts/export_state.py [--pkg PKG] [--rpc RPC] [--out FILE]
@@ -18,10 +35,15 @@ import json
 import re
 import subprocess
 import sys
+import time
+import urllib.request
 from datetime import datetime, timezone
 
 DEFAULT_PKG = "gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp"
 DEFAULT_RPC = "https://rpc.onyx.testnets.gno.land:443"
+
+MAX_READ_RETRIES = 5
+RETRY_DELAY_S = 0.5
 
 
 def run(cmd, timeout=60):
@@ -45,6 +67,16 @@ def qeval(pkg, expr, rpc):
     if rc != 0:
         raise SystemExit(f"qeval failed for {expr}: {out[-500:]}")
     return parse_qeval(out)
+
+
+def chain_height(rpc):
+    """Latest committed block height from the RPC /status endpoint."""
+    try:
+        with urllib.request.urlopen(rpc.rstrip("/") + "/status", timeout=30) as r:
+            data = json.load(r)
+        return int(data["result"]["sync_info"]["latest_block_height"])
+    except Exception as e:
+        raise SystemExit(f"could not read chain height from {rpc}: {e}")
 
 
 def parse_index(rendered):
@@ -103,6 +135,59 @@ def parse_asset_page(rendered, asset_id):
     }
 
 
+def read_asset_consistent(pkg, asset_id, rpc):
+    """Read one asset so all fields come from a single committed state.
+
+    Reads revision, page, status, revision again, in that order. The page
+    (with borrower, fault/repair info and history) is accepted only when
+    both revision reads match and the page agrees with them. A mismatch
+    means a transaction committed mid-read, so the attempt is discarded
+    and retried. After MAX_READ_RETRIES mismatches the export fails
+    without writing a snapshot, instead of publishing a mixed-state row
+    (for example CHECKED_OUT with no borrower).
+    """
+    for attempt in range(1, MAX_READ_RETRIES + 1):
+        rev_before = qeval(pkg, f'GetAssetRevision("{asset_id}")', rpc)
+        page = qeval(pkg, f'Render("asset/{asset_id}")', rpc)
+        detail = parse_asset_page(page, asset_id)
+        live_status = qeval(pkg, f'GetAssetStatus("{asset_id}")', rpc)
+        rev_after = qeval(pkg, f'GetAssetRevision("{asset_id}")', rpc)
+        if (rev_before == rev_after and detail["revision"] == rev_before
+                and detail["status"] == live_status):
+            detail["id"] = asset_id
+            return detail
+        print(
+            f"warning: {asset_id} read {attempt}/{MAX_READ_RETRIES} mixed two "
+            f"states (rev {rev_before} vs {rev_after}); retrying",
+            file=sys.stderr,
+        )
+        time.sleep(RETRY_DELAY_S)
+    raise SystemExit(
+        f"{asset_id}: could not get a consistent read after {MAX_READ_RETRIES} "
+        "attempts; the state is changing — stop all writes and retry the export"
+    )
+
+
+def validate_snapshot(assets):
+    """Refuse to publish a snapshot whose rows are internally inconsistent."""
+    for a in assets:
+        if a["status"] == "CHECKED_OUT" and not a["borrower"]:
+            raise SystemExit(
+                f"{a['id']}: CHECKED_OUT with no borrower in the snapshot — "
+                "refusing to write it; stop all writes and retry the export"
+            )
+        if a["status"] in ("HELD", "REPAIR_RECORDED") and not a["fault_code"]:
+            raise SystemExit(
+                f"{a['id']}: {a['status']} with no fault code in the snapshot — "
+                "refusing to write it; stop all writes and retry the export"
+            )
+        if a["status"] == "REPAIR_RECORDED" and not a["repairer"]:
+            raise SystemExit(
+                f"{a['id']}: REPAIR_RECORDED with no repairer in the snapshot — "
+                "refusing to write it; stop all writes and retry the export"
+            )
+
+
 def main():
     ap = argparse.ArgumentParser(description="Export StopTag live state to a JSON snapshot (read-only).")
     ap.add_argument("--pkg", default=DEFAULT_PKG, help="package path to export (default: admin deployment)")
@@ -114,29 +199,17 @@ def main():
     index_assets, roles = parse_index(index)
     if not roles.get("admin"):
         raise SystemExit("could not parse roles from the package index; is the package live?")
+    height = chain_height(args.rpc)
     assets = []
     for row in index_assets:
-        page = qeval(args.pkg, f'Render("asset/{row["id"]}")', args.rpc)
-        detail = parse_asset_page(page, row["id"])
-        detail["id"] = row["id"]
-        # Cross-check the render against the direct queries.
-        live_status = qeval(args.pkg, f'GetAssetStatus("{row["id"]}")', args.rpc)
-        live_revision = qeval(args.pkg, f'GetAssetRevision("{row["id"]}")', args.rpc)
-        if live_status != detail["status"] or live_revision != detail["revision"]:
-            print(
-                f"warning: {row['id']} render disagrees with direct query "
-                f"(render {detail['status']}/{detail['revision']} vs "
-                f"query {live_status}/{live_revision}); keeping the query values",
-                file=sys.stderr,
-            )
-            detail["status"] = live_status
-            detail["revision"] = live_revision
-        assets.append(detail)
+        assets.append(read_asset_consistent(args.pkg, row["id"], args.rpc))
+    validate_snapshot(assets)
 
     snapshot = {
         "format": "stoptag-state-snapshot/1",
         "package": args.pkg,
         "exported_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
+        "export_height": height,
         "roles": roles,
         "assets": assets,
     }
@@ -146,7 +219,7 @@ def main():
     else:
         with open(args.out, "w") as f:
             f.write(text)
-        print(f"wrote {args.out}: {len(assets)} asset(s), roles {', '.join(k for k in roles if roles[k])}", file=sys.stderr)
+        print(f"wrote {args.out}: {len(assets)} asset(s) at height {height}, roles {', '.join(k for k in roles if roles[k])}", file=sys.stderr)
 
 
 if __name__ == "__main__":

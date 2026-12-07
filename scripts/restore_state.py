@@ -6,41 +6,82 @@ globals were reset. Re-grants the roles and re-registers the assets,
 driving each asset back to its snapshotted status as far as the realm
 allows.
 
+Maintenance window (required): stop ALL writes (admin, desk, maintainer,
+inspector and borrowers) and drain pending transactions BEFORE the final
+export, and keep them stopped through the re-upload, this restore and
+verification. The restore refuses to run without --confirm-maintenance.
+A snapshot is only valid if nothing was written after it was exported;
+if an asset was issued after the export, restoring the snapshot would
+silently lose that checkout.
+
+Staging desk: while the restore runs, the desk role is held by the admin
+(a staging desk controlled by the migration operator). Assets are
+registered and driven to their target statuses with the staging desk,
+so a held or faulty asset is never left AVAILABLE under the operational
+desk where it could be checked out before its hold is restored. The
+snapshotted operational desk is installed with ConfigureRoles only
+after every asset is restored and verified, and it is put back even if
+the restore fails midway.
+
+Repair attestation: a REPAIR_RECORDED asset is only restored when the
+snapshot's repairer is the snapshot's maintainer, so the repair is
+reattested under the same identity. If the repairer changed roles (for
+example the old maintainer is now the inspector), the restore REFUSES
+that asset instead of reattesting the repair under a different key,
+which would let the original repairer clear their own repair.
+
 What it CANNOT restore (honest limitation): revision numbers (a freshly
-registered asset starts at revision 1) and the transition history (the new
-package starts with an empty history). The snapshot keeps the old revisions
-and history as evidence; they are not restorable on-chain.
+registered asset starts at revision 1) and the transition history (the
+new package starts with an empty history). The snapshot keeps the old
+revisions and history as evidence; they are not restorable on-chain.
 
 The restore is idempotent where the realm allows it: if the package is
-already initialized, roles are re-applied with ConfigureRoles; if an asset
-is already registered and already at its target status, it is skipped.
-Anything else that does not match fails loudly instead of guessing.
+already initialized, roles are re-applied with ConfigureRoles; if an
+asset is already registered, its live status is checked first and it is
+skipped when already at its target status (RegisterAsset is only called
+for absent assets).
+
+--dry-run validates the whole restore on a disposable local gnodev
+chain (stateful: each step sees the previous step's state) and
+broadcasts nothing to Onyx. It is the only dry-run mode; per-call
+simulation cannot validate dependent calls, because a simulated
+Initialize does not persist for the next RegisterAsset.
 
 Usage:
-    export STOPTAG_KEY_PASSWORD=$(cat /root/.gno/stoptag-keys.pass)
-    python3 scripts/restore_state.py evidence/state-20261207.json --dry-run
-    python3 scripts/restore_state.py evidence/state-20261207.json
+    export STOPTAG_KEY_PASSWORD=<redacted>
+    python3 scripts/restore_state.py evidence/state-20261207.json --dry-run --confirm-maintenance
+    python3 scripts/restore_state.py evidence/state-20261207.json --confirm-maintenance
 
-    --dry-run validates every call against the chain with "-simulate only"
-    and broadcasts nothing. Without it, the calls are broadcast for real.
     The password is only needed to sign; it is read from the environment,
-    never from a file in the repository.
+    never from a file in the repository. The dry run needs it too, because
+    it signs with the real role keys against the local chain (their
+    addresses are premined there).
 """
 import argparse
 import json
 import os
 import re
+import shutil
+import socket
 import subprocess
 import sys
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
 
 DEFAULT_PKG = "gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp"
 DEFAULT_RPC = "https://rpc.onyx.testnets.gno.land:443"
+DEFAULT_CHAINID = "onyx-1"
 GAS_WANTED = "30000000"
 GAS_FEE = "30000ugnot"
 MAX_DEPOSIT = "1500000ugnot"
 
 # Statuses the realm reports; only these four exist (see statusName).
 RESTORABLE = {"AVAILABLE", "CHECKED_OUT", "HELD", "REPAIR_RECORDED"}
+
+# Premine per role address on the local dry-run chain (ugnot).
+LOCAL_PREMINE = "1000000000000ugnot"
 
 
 def run(cmd, input_text=None, timeout=90):
@@ -78,24 +119,117 @@ def qeval(pkg, expr, rpc):
     return parse_qeval(out)
 
 
+def parse_roles(rendered):
+    """Role addresses from Render("")."""
+    roles = {}
+    for label, key in [("Admin", "admin"), ("Desk", "desk"),
+                       ("Maintainer", "maintainer"), ("Inspector", "inspector")]:
+        m = re.search(rf"- {label}: `(g1[a-z0-9]+)`", rendered)
+        roles[key] = m.group(1) if m else ""
+    return roles
+
+
+def free_port():
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+class LocalChain:
+    """A disposable local gnodev chain for stateful --dry-run validation.
+
+    Starts gnodev with the realm package loaded and the snapshot role
+    addresses premined, so the full restore sequence (Initialize,
+    RegisterAsset, IssueAsset/PlaceHold/RecordRepair, ConfigureRoles)
+    runs for real against local state that persists between calls.
+    Nothing is broadcast to Onyx. The chain is killed on exit.
+    """
+
+    def __init__(self, realm_dir, repo_root, role_addresses):
+        self.realm_dir = Path(realm_dir)
+        self.repo_root = Path(repo_root)
+        self.role_addresses = sorted({a for a in role_addresses if a})
+        self.proc = None
+        self.rpc = None
+        self.log_path = None
+
+    def __enter__(self):
+        if shutil.which("gnodev") is None:
+            raise SystemExit("gnodev is not on PATH; source /root/.gno/env.sh first")
+        if not os.environ.get("GNOROOT"):
+            raise SystemExit("GNOROOT is not set; source /root/.gno/env.sh first")
+        port = free_port()
+        self.rpc = f"http://127.0.0.1:{port}"
+        cmd = ["gnodev", "local", str(self.realm_dir),
+               "-chain-id", "dev",
+               "-node-rpc-listener", f"127.0.0.1:{port}",
+               "-no-web", "-no-watch"]
+        for addr in self.role_addresses:
+            cmd += ["-add-account", f"{addr}={LOCAL_PREMINE}"]
+        log = tempfile.NamedTemporaryFile(prefix="stoptag-gnodev-", suffix=".log",
+                                          delete=False, mode="w")
+        self.log_path = log.name
+        log.close()
+        logf = open(self.log_path, "w")
+        self.proc = subprocess.Popen(cmd, stdout=logf, stderr=subprocess.STDOUT,
+                                     cwd=str(self.repo_root))
+        deadline = time.time() + 90
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                raise SystemExit(f"gnodev exited early; see {self.log_path}")
+            try:
+                with urllib.request.urlopen(self.rpc + "/status", timeout=5) as r:
+                    if r.status == 200:
+                        print(f"local dry-run chain up at {self.rpc} "
+                              f"(package loaded, {len(self.role_addresses)} role account(s) premined)",
+                              flush=True)
+                        return self.rpc
+            except Exception:
+                pass
+            time.sleep(1)
+        self.__exit__(None, None, None)
+        raise SystemExit(f"gnodev did not come up within 90s; see {self.log_path}")
+
+    def __exit__(self, exc_type, exc, tb):
+        if self.proc is not None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait(timeout=10)
+            self.proc = None
+        return False
+
+
 class Restorer:
     def __init__(self, args, password):
         self.pkg = args.pkg
         self.rpc = args.rpc
+        self.chainid = args.chainid
         self.home = args.home
         self.password = password
         self.dry_run = args.dry_run
+        self.confirm_maintenance = args.confirm_maintenance
         self.keys = {
             "admin": args.admin_key,
             "desk": args.desk_key,
             "maintainer": args.maintainer_key,
             "inspector": args.inspector_key,
         }
+        # Desk key used while restoring. The desk role is staged to the
+        # admin during the restore (see ensure_roles), so desk calls are
+        # signed with the admin key until the operational desk is installed.
+        self.desk_key = self.keys["admin"]
+        self.roles = None
+        self.staging_installed = False
         self.plan = []  # (note, ok, tx_hash, error) for the summary
 
-    def tx(self, role, func, tx_args, note):
-        """One realm call. In --dry-run it is validated with -simulate only."""
-        cmd = ["gnokey", "maketx", "call", self.keys[role]]
+    def tx(self, key_name, func, tx_args, note):
+        """One realm call. In --dry-run it broadcasts to the local chain."""
+        cmd = ["gnokey", "maketx", "call", key_name]
         if self.home:
             cmd += ["-home", self.home]
         cmd += ["-insecure-password-stdin", "-pkgpath", self.pkg, "-func", func]
@@ -103,13 +237,11 @@ class Restorer:
             cmd += ["-args", str(arg)]
         cmd += [
             "-gas-fee", GAS_FEE, "-gas-wanted", GAS_WANTED,
-            "-max-deposit", MAX_DEPOSIT, "-chainid", "onyx-1", "-remote", self.rpc,
+            "-max-deposit", MAX_DEPOSIT, "-chainid", self.chainid, "-remote", self.rpc,
         ]
-        if self.dry_run:
-            cmd += ["-simulate", "only"]
         rc, out = run(cmd, input_text=self.password + "\n")
         ok, txh, gas, err = parse_tx_output(out)
-        mode = "SIMULATE" if self.dry_run else "BROADCAST"
+        mode = "LOCAL" if self.dry_run else "BROADCAST"
         print(f"[{mode}] {note}: {'OK' if ok else 'FAIL'} {txh or err[:120]}", flush=True)
         self.plan.append((note, ok, txh if ok else "", err))
         return ok, txh, err
@@ -121,28 +253,88 @@ class Restorer:
         return qeval(self.pkg, f'GetAssetStatus("{asset_id}")', self.rpc)
 
     def ensure_roles(self, roles):
-        """Initialize a fresh package; re-apply roles if already initialized."""
+        """Initialize a fresh package, or stage the desk on a live one.
+
+        The desk role is staged to the admin address for the duration of
+        the restore, so a held or faulty asset is never left AVAILABLE
+        under the operational desk. finalize_roles installs the
+        snapshotted desk afterwards.
+        """
+        staging_desk = roles["admin"]
         ok, _, err = self.tx(
-            "admin", "Initialize",
-            [roles["desk"], roles["maintainer"], roles["inspector"]],
-            "Initialize roles",
+            self.keys["admin"], "Initialize",
+            [staging_desk, roles["maintainer"], roles["inspector"]],
+            "Initialize roles (staging desk = admin)",
         )
         if ok:
+            self.staging_installed = True
             return
         if "already initialized" in err:
             # Expected on a live package: drop the failed attempt from the
-            # summary and fall back to re-applying the roles instead.
+            # summary and stage the desk instead of initializing.
             self.plan.pop()
-            print("package already initialized; re-applying roles with ConfigureRoles", flush=True)
+            print("package already initialized; staging the desk to admin for the restore", flush=True)
             ok, _, err = self.tx(
-                "admin", "ConfigureRoles",
-                [roles["desk"], roles["maintainer"], roles["inspector"]],
-                "ConfigureRoles",
+                self.keys["admin"], "ConfigureRoles",
+                [staging_desk, roles["maintainer"], roles["inspector"]],
+                "ConfigureRoles (staging desk = admin)",
             )
             if not ok:
-                raise SystemExit("ConfigureRoles failed: " + err)
+                raise SystemExit("ConfigureRoles (staging) failed: " + err)
+            self.staging_installed = True
             return
         raise SystemExit("Initialize failed: " + err)
+
+    def finalize_roles(self, roles):
+        """Install the snapshotted operational roles. Best effort: never raises."""
+        if not self.staging_installed:
+            return True
+        if roles["desk"] == roles["admin"]:
+            # The staging desk already is the operational desk.
+            self.staging_installed = False
+            return True
+        ok, _, err = self.tx(
+            self.keys["admin"], "ConfigureRoles",
+            [roles["desk"], roles["maintainer"], roles["inspector"]],
+            "ConfigureRoles (operational desk)",
+        )
+        if not ok:
+            print(
+                "WARNING: could not install the operational desk role "
+                f"({err}); the package is left with the staging desk "
+                "(admin) — fix it with ConfigureRoles before resuming writes",
+                file=sys.stderr,
+            )
+            return False
+        self.staging_installed = False
+        return True
+
+    def _check_repair_attester(self, asset):
+        """Refuse to reattest a repair under a different key.
+
+        The recorded repairer must be the maintainer who will attest it
+        (self.roles["maintainer"]), or the original repairer could later
+        clear their own repair once they hold the inspector role.
+        Called before any transaction for the asset, so a refusal leaves
+        nothing behind.
+        """
+        asset_id = asset["id"]
+        repairer = asset.get("repairer") or ""
+        maintainer = self.roles["maintainer"]
+        if not repairer:
+            raise SystemExit(
+                f"{asset_id}: REPAIR_RECORDED with no repairer in the snapshot — "
+                "cannot verify who attested the repair; refusing to reattest it"
+            )
+        if repairer != maintainer:
+            raise SystemExit(
+                f"{asset_id}: repair was attested by {repairer}, but the restore "
+                f"would reattest it under the current maintainer {maintainer}; "
+                "refusing — reattesting under a different key would let the "
+                "original repairer clear their own repair. Resolve manually: "
+                "have the original repairer re-record the repair after the "
+                "restore, or clear it and start the repair over."
+            )
 
     def drive_to(self, asset, target):
         """Drive one AVAILABLE asset to its target status (fresh package path)."""
@@ -156,19 +348,19 @@ class Restorer:
             borrower = asset.get("borrower")
             if not borrower:
                 raise SystemExit(f"{asset_id}: CHECKED_OUT needs a borrower in the snapshot")
-            ok, _, err = self.tx("desk", "IssueAsset", [asset_id, borrower, rev], f"IssueAsset {asset_id} -> {borrower}")
+            ok, _, err = self.tx(self.desk_key, "IssueAsset", [asset_id, borrower, rev], f"IssueAsset {asset_id} -> {borrower}")
             if not ok:
                 raise SystemExit(f"IssueAsset {asset_id} failed: " + err)
         elif target == "HELD":
-            ok, _, err = self.tx("desk", "PlaceHold", [asset_id, rev, fault], f"PlaceHold {asset_id} (fault {fault})")
+            ok, _, err = self.tx(self.desk_key, "PlaceHold", [asset_id, rev, fault], f"PlaceHold {asset_id} (fault {fault})")
             if not ok:
                 raise SystemExit(f"PlaceHold {asset_id} failed: " + err)
         elif target == "REPAIR_RECORDED":
-            ok, _, err = self.tx("desk", "PlaceHold", [asset_id, rev, fault], f"PlaceHold {asset_id} (fault {fault})")
+            ok, _, err = self.tx(self.desk_key, "PlaceHold", [asset_id, rev, fault], f"PlaceHold {asset_id} (fault {fault})")
             if not ok:
                 raise SystemExit(f"PlaceHold {asset_id} failed: " + err)
             rev = self.revision(asset_id)
-            ok, _, err = self.tx("maintainer", "RecordRepair", [asset_id, rev, repair], f"RecordRepair {asset_id} (repair {repair})")
+            ok, _, err = self.tx(self.keys["maintainer"], "RecordRepair", [asset_id, rev, repair], f"RecordRepair {asset_id} (repair {repair})")
             if not ok:
                 raise SystemExit(f"RecordRepair {asset_id} failed: " + err)
         else:
@@ -179,31 +371,80 @@ class Restorer:
         target = asset["status"]
         if target not in RESTORABLE:
             raise SystemExit(f"{asset_id}: cannot restore status {target!r} (not a realm status)")
-        ok, _, err = self.tx("admin", "RegisterAsset", [asset_id], f"RegisterAsset {asset_id}")
-        if not ok:
-            if "asset already registered" in err:
-                # Expected when re-running against a live package: drop the
-                # failed attempt from the summary and check the live status.
-                self.plan.pop()
-                current = self.status(asset_id)
-                print(f"{asset_id} already registered at {current}; target is {target}", flush=True)
-                if current == target:
-                    print(f"{asset_id} already at target status; skipping", flush=True)
-                    return
-                if current != "AVAILABLE":
-                    raise SystemExit(
-                        f"{asset_id}: already registered at {current}, cannot drive to "
-                        f"{target} from there; restore on a fresh re-upload instead"
-                    )
-                self.drive_to(asset, target)
-                return
-            raise SystemExit(f"RegisterAsset {asset_id} failed: " + err)
+        if target == "REPAIR_RECORDED":
+            # Fail fast, before any transaction for this asset: a repair
+            # must be reattested under the same identity that attested it.
+            self._check_repair_attester(asset)
+        # Check registration FIRST. The realm checks the asset cap before
+        # the duplicate check, so calling RegisterAsset on a full package
+        # fails with "asset limit reached" instead of "asset already
+        # registered" and the already-at-target skip is never reached.
+        current = self.status(asset_id)
+        if current == "unregistered":
+            ok, _, err = self.tx(self.keys["admin"], "RegisterAsset", [asset_id], f"RegisterAsset {asset_id}")
+            if not ok:
+                raise SystemExit(f"RegisterAsset {asset_id} failed: " + err)
+            self.drive_to(asset, target)
+            return
+        print(f"{asset_id} already registered at {current}; target is {target}", flush=True)
+        if current == target:
+            print(f"{asset_id} already at target status; skipping", flush=True)
+            return
+        if current != "AVAILABLE":
+            raise SystemExit(
+                f"{asset_id}: already registered at {current}, cannot drive to "
+                f"{target} from there; restore on a fresh re-upload instead"
+            )
         self.drive_to(asset, target)
 
-    def run(self, snapshot):
-        self.ensure_roles(snapshot["roles"])
+    def verify(self, snapshot):
+        """Confirm every asset is at its target status and roles match."""
         for asset in snapshot["assets"]:
-            self.restore_asset(asset)
+            current = self.status(asset["id"])
+            if current != asset["status"]:
+                raise SystemExit(
+                    f"verify failed: {asset['id']} is {current}, expected {asset['status']}"
+                )
+        index = qeval(self.pkg, 'Render("")', self.rpc)
+        live_roles = parse_roles(index)
+        for key in ("admin", "desk", "maintainer", "inspector"):
+            if live_roles.get(key) != snapshot["roles"].get(key):
+                raise SystemExit(
+                    f"verify failed: live {key} role is {live_roles.get(key)}, "
+                    f"expected {snapshot['roles'].get(key)}"
+                )
+        print("verify: all assets at target status and roles match the snapshot", flush=True)
+
+    def _check_maintenance(self, snapshot):
+        if not self.confirm_maintenance:
+            raise SystemExit(
+                "refusing to restore: the maintenance window was not confirmed. "
+                "Stop ALL writes (admin, desk, maintainer, inspector and borrowers) "
+                "and drain pending transactions BEFORE the final export, keep them "
+                "stopped through the re-upload and this restore, and re-run with "
+                "--confirm-maintenance. See README 'State migration'."
+            )
+        height = snapshot.get("export_height")
+        if height is not None:
+            print(
+                f"snapshot was exported at height {height}; writes must have been "
+                "stopped since then (any write after the export is lost by the restore)",
+                flush=True,
+            )
+
+    def run(self, snapshot):
+        self.roles = snapshot["roles"]
+        self._check_maintenance(snapshot)
+        try:
+            self.ensure_roles(snapshot["roles"])
+            for asset in snapshot["assets"]:
+                self.restore_asset(asset)
+            self.finalize_roles(snapshot["roles"])
+            self.verify(snapshot)
+        except SystemExit:
+            # Best effort: do not leave the staging desk installed.
+            self.finalize_roles(snapshot["roles"])
+            raise
         print("\nRestore summary:", flush=True)
         for note, ok, txh, err in self.plan:
             print(f"  {'OK  ' if ok else 'FAIL'} {note} {txh or err[:100]}", flush=True)
@@ -211,7 +452,16 @@ class Restorer:
         if failed:
             raise SystemExit("restore had failing calls: " + ", ".join(failed))
         if self.dry_run:
-            print("dry-run complete: all calls validated with -simulate only, nothing broadcast", flush=True)
+            print("dry-run complete: all calls executed on a disposable local chain, nothing broadcast to Onyx", flush=True)
+
+
+def read_module_path(realm_dir):
+    """Package path from realm/stoptag/gnomod.toml (module = ...)."""
+    text = Path(realm_dir, "gnomod.toml").read_text()
+    m = re.search(r'^module\s*=\s*"([^"]+)"', text, re.M)
+    if not m:
+        raise SystemExit(f"could not read module path from {realm_dir}/gnomod.toml")
+    return m.group(1)
 
 
 def main():
@@ -219,6 +469,7 @@ def main():
     ap.add_argument("snapshot", help="snapshot JSON file from export_state.py")
     ap.add_argument("--pkg", default=DEFAULT_PKG, help="package path to restore into (default: admin deployment)")
     ap.add_argument("--rpc", default=DEFAULT_RPC, help="Onyx RPC endpoint")
+    ap.add_argument("--chainid", default=DEFAULT_CHAINID, help="chain id (default: onyx-1)")
     ap.add_argument("--home", default="", help="gnokey keybase home (default: gnokey default keybase)")
     ap.add_argument("--admin-key", default="stoptag-admin")
     ap.add_argument("--desk-key", default="stoptag-admin")
@@ -226,8 +477,10 @@ def main():
     ap.add_argument("--inspector-key", default="stoptag-inspector")
     ap.add_argument("--password-env", default="STOPTAG_KEY_PASSWORD",
                     help="env var holding the key password")
+    ap.add_argument("--confirm-maintenance", action="store_true",
+                    help="confirm writes were stopped before the final export and stayed stopped")
     ap.add_argument("--dry-run", action="store_true",
-                    help="validate every call with -simulate only; broadcast nothing")
+                    help="validate the whole restore on a disposable local gnodev chain; broadcast nothing to Onyx")
     args = ap.parse_args()
 
     with open(args.snapshot) as f:
@@ -242,7 +495,27 @@ def main():
     password = os.environ.get(args.password_env, "")
     if not password:
         raise SystemExit(f"set {args.password_env} (the key password) before running")
-    Restorer(args, password).run(snapshot)
+
+    if args.dry_run:
+        # Stateful dry-run: the whole restore executes for real against a
+        # disposable local chain, so dependent calls see prior state.
+        repo_root = Path(__file__).resolve().parent.parent
+        realm_dir = repo_root / "realm" / "stoptag"
+        local_pkg = read_module_path(realm_dir)
+        if local_pkg != args.pkg:
+            print(
+                f"note: dry-run validates against the local package {local_pkg} "
+                f"(target was {args.pkg})",
+                file=sys.stderr,
+            )
+        role_addresses = [snapshot["roles"].get(k, "") for k in ("admin", "desk", "maintainer", "inspector")]
+        with LocalChain(realm_dir, repo_root, role_addresses) as local_rpc:
+            args.pkg = local_pkg
+            args.rpc = local_rpc
+            args.chainid = "dev"
+            Restorer(args, password).run(snapshot)
+    else:
+        Restorer(args, password).run(snapshot)
 
 
 if __name__ == "__main__":
