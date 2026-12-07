@@ -100,24 +100,30 @@ must stop at the documented repair-attestation refusal. That refusal is
 the exit signal for the mismatch case; it does **not** validate the
 refused asset or any assets listed after it, and it is not a successful
 dry run. Either abort before the re-upload, or plan the manual recovery
-below and create the adjusted migration input in advance. Keep the
-original export unchanged as evidence, but run a second pre-re-upload
-dry run with that adjusted copy. That validation copy checks key signing
-and the remaining lifecycle calls under the intended final roles; it
-does not claim the original attestation can be preserved. If this second
-dry run does not pass, abort before the re-upload.
+below and create two distinct files in advance: a preflight-only copy
+and a recovery copy. Keep the original export unchanged as evidence.
+Adjust every mismatched `repairer` in the preflight-only copy and run a
+second pre-re-upload dry run with it. That copy checks key signing and
+the remaining lifecycle calls under the intended final roles; it does
+not claim the original attestation can be preserved, and it does not
+prove that any replacement repair exists on-chain. Never pass this
+preflight-only file to a live restore. If this second dry run does not
+pass, abort before the re-upload.
 
 Manual registration cannot happen before the re-upload because the live
-package already holds that asset. If the adjusted dry run passes and the
-operator consciously continues, keep writes stopped, re-upload, run the
-real restore once with the original snapshot so it initializes the
-package and restores assets until the same expected refusal, perform
-the manual recovery on the re-uploaded package, then rerun the restore
-with the adjusted migration input to finish the remaining assets and
-verify. If that rerun stops at another repairer mismatch, repeat the
-same manual recovery for that asset using the latest adjusted migration
-input, then rerun again; repeat until the restore completes and verifies
-successfully.
+package already holds that asset. If the preflight dry run passes and
+the operator consciously continues, keep writes stopped, re-upload, run
+the real restore once with the original snapshot so it initializes the
+package and restores assets until the same expected refusal, and perform
+the manual recovery on the re-uploaded package. Only then create or
+update the recovery copy from the original export: adjust an asset's
+`repairer` (and roles when required below) only after its replacement
+repair has actually been attested on-chain. Rerun the restore with that
+recovery copy to finish the remaining assets and verify. If that rerun
+stops at another repairer mismatch, repeat the same manual recovery for
+that asset, update only that asset in the recovery copy after the
+on-chain attestation exists, then rerun again; repeat until the restore
+completes and verifies successfully.
 
 The operator's keybase must contain the admin key selected by
 `--admin-key` (default `stoptag-admin`), and that key's address must
@@ -168,8 +174,13 @@ Two safety rules the restore enforces:
   admin (a staging desk controlled by the migration operator). Assets
   are registered and driven to their target statuses with the staging
   desk, so the operational desk cannot issue an asset while its hold or
-  repair is being restored. The snapshotted operational desk is installed
-  with `ConfigureRoles` only after every asset is restored, and cleanup
+  repair is being restored. In deployments where admin and desk use the
+  same signer (including the documented live deployment), this staging
+  step adds no isolation: that signer still has desk authority, so the
+  operator freeze is the only write isolation. Use distinct admin and
+  desk keys when staging isolation is required. The snapshotted
+  operational desk is installed with `ConfigureRoles` only after every
+  asset is restored, and cleanup
   tries to put it back even if the restore fails midway. That cleanup is
   not a correctness guarantee: if registration succeeds but a later
   `PlaceHold` or `RecordRepair` fails, the operational desk can be
@@ -188,8 +199,9 @@ Two safety rules the restore enforces:
   refuses at the same point by design. Recover explicitly while writes
   remain stopped:
 
-  1. Copy the exported snapshot to a separate migration input file. Keep
-     the original export unchanged as evidence.
+  1. Copy the exported snapshot to the recovery input file. Keep this
+     file separate from the preflight-only copy, and keep the original
+     export unchanged as evidence.
   2. Choose a temporary inspector `X` who is neither the original
      repairer `M` nor the snapshot maintainer `N`, and use the admin key
      to `ConfigureRoles` with desk set to the admin, maintainer set to
@@ -202,19 +214,19 @@ Two safety rules the restore enforces:
      revision, then record the repair with the snapshot repair code
      using maintainer key `N`. Use the normal `gnokey maketx call` form
      from "Use the realm" and the exact current revision for each write.
-  4. If `X` may remain the inspector, update the migration input's
+  4. If `X` may remain the inspector, update the recovery input's
      `roles.inspector` to `X` and its asset `repairer` to `N`, because
      the new chain contains a new attestation by `N`. Rerun the restore
-     with that migration input: the asset is already at its target
+     with that recovery input: the asset is already at its target
      status, the remaining assets are restored, the adjusted roles are
      installed, and verification checks that intended final state. The
      final inspector deliberately differs from the original export.
   5. If the original inspector `M` must remain, use temporary inspector
      `X` to clear the temporary repair at its exact repair revision,
      place a fresh hold, and have `N` record a new repair only when `N`
-     actually attests that repair. Update the migration input's asset
+     actually attests that repair. Update the recovery input's asset
      `repairer` to `N` (and `repair_code` if the new repair differs),
-     then rerun the restore with that migration input to finish the
+     then rerun the restore with that recovery input to finish the
      remaining assets, reinstall the snapshot roles, and verify. This is
      a new repair attested by `N`, not preservation of `M`'s historical
      attestation; the unchanged export is the evidence of the old one.
@@ -224,6 +236,15 @@ current statuses, but **not** the revision numbers (a freshly registered
 asset starts at revision `1`) and **not** the transition history (the new
 package starts with an empty history). The snapshot keeps the old revisions
 and history as evidence; they are not restorable on-chain.
+
+Clients must discard every pre-migration lifecycle action, including
+cached unsigned transaction templates and signed-but-unbroadcast
+transactions. Draining pending transactions does not invalidate a cached
+action. Because restored assets can reuse old revision numbers at the
+same package path, such an action can still be accepted when its signer's
+account sequence remains valid. After verification, clients must build
+fresh transactions from the verified post-restore state instead of
+reusing pre-migration actions.
 
 ---
 
