@@ -93,6 +93,21 @@ python3 scripts/restore_state.py evidence/state-20261207.json --dry-run --confir
 python3 scripts/restore_state.py evidence/state-20261207.json --confirm-maintenance
 ```
 
+Those four commands are the normal path when the dry run passes. There
+is one expected exception: when a `REPAIR_RECORDED` asset's snapshot
+repairer differs from its snapshot maintainer, the pre-re-upload dry run
+must stop at the documented repair-attestation refusal. That refusal is
+the exit signal for the mismatch case; it does **not** validate the
+refused asset or any assets listed after it, and it is not a successful
+dry run. Either abort before the re-upload, or explicitly continue with
+the manual recovery below. Manual registration cannot happen before the
+re-upload because the live package already holds that asset. If
+continuing, keep writes stopped, re-upload, run the real restore once
+with the original snapshot so it initializes the package and restores
+assets until the same expected refusal, perform the manual recovery on
+the re-uploaded package, then rerun the restore with the adjusted
+migration input to finish the remaining assets and verify.
+
 The operator's keybase must contain the admin key selected by
 `--admin-key` (default `stoptag-admin`), and that key's address must
 match the snapshot admin. If any snapshot asset is `REPAIR_RECORDED`,
@@ -160,11 +175,12 @@ Two safety rules the restore enforces:
 
   1. Copy the exported snapshot to a separate migration input file. Keep
      the original export unchanged as evidence.
-  2. Choose a temporary inspector `X` who is not the original repairer
-     `M`, and use the admin key to `ConfigureRoles` with desk set to the
-     admin, maintainer set to the snapshot maintainer `N`, and inspector
-     set to `X`. This is how the maintainer role is established for the
-     manual repair: `N` signs the repair, not `M`.
+  2. Choose a temporary inspector `X` who is neither the original
+     repairer `M` nor the snapshot maintainer `N`, and use the admin key
+     to `ConfigureRoles` with desk set to the admin, maintainer set to
+     the snapshot maintainer `N`, and inspector set to `X`. This is how
+     the maintainer role is established for the manual repair: `N` signs
+     the repair, not `M`.
   3. Register the refused asset with the admin key. Query its revision
      (it starts at `1`), place the hold with the snapshot fault code
      using the staged desk (the admin while desk=admin), query the new

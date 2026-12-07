@@ -348,13 +348,22 @@ class Restorer:
         raise SystemExit("Initialize failed: " + err)
 
     def finalize_roles(self, roles):
-        """Install the snapshotted operational roles. Best effort: never raises."""
-        if not self.staging_installed:
-            return True
+        """Install operational roles; query/timeout failures propagate to cleanup."""
         if roles["desk"] == roles["admin"]:
             # The staging desk already is the operational desk.
             self.staging_installed = False
             return True
+        if not self.staging_installed:
+            # A timed-out staging transaction may have committed without the
+            # client receiving its result. Reconcile the live role instead of
+            # trusting the missing local acknowledgement.
+            live_roles = parse_roles(qeval(self.pkg, 'Render("")', self.rpc))
+            if live_roles.get("desk") != roles["admin"]:
+                return True
+            print(
+                "detected the staging desk on-chain despite a missing local acknowledgement",
+                flush=True,
+            )
         ok, _, err = self.tx(
             self.keys["admin"], "ConfigureRoles",
             [roles["desk"], roles["maintainer"], roles["inspector"]],
