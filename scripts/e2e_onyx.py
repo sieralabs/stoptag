@@ -134,7 +134,13 @@ def deploy_package(pkg, note):
         tmpath = Path(tmp)
         package_name = pkg.rsplit("/", 1)[-1]
         source = (root / "realm" / "stoptag" / "stoptag.gno").read_text()
-        (tmpath / "stoptag.gno").write_text(source.replace("package stoptag", f"package {package_name}", 1))
+        # Replace the COMPLETE package declaration. A literal replace of
+        # "package stoptag" also matches the prefix of "package stoptagapp"
+        # (the current source name) and leaves a stray "app" suffix, so the
+        # generated package name would differ from its path and Gno would
+        # reject the deployment before the scenarios run.
+        source = re.sub(r"^package\s+\w+", f"package {package_name}", source, count=1, flags=re.M)
+        (tmpath / "stoptag.gno").write_text(source)
         (tmpath / "gnomod.toml").write_text(f'module = "{pkg}"\ngno = "0.9"\n')
         cmd = [
             "gnokey", "maketx", "addpkg", KEYS["admin"], "-home", HOME,
