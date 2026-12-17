@@ -3,7 +3,7 @@
   --surface: #12161c;
   --surface-2: #171c24;
   --border: #232a35;
-  --border-strong: #4b5563;
+  --border-strong: #64748b;
   --text: #e6edf3;
   --text-muted: #919eab;
   --text-dim: #9aa6b4;
@@ -484,6 +484,12 @@ pre,
   background: rgba(56, 189, 248, 0.15);
   color: var(--sky);
   border: 1px solid rgba(56, 189, 248, 0.4);
+}
+
+.status-UNKNOWN {
+  background: rgba(145, 158, 171, 0.15);
+  color: var(--text-muted);
+  border: 1px solid rgba(145, 158, 171, 0.4);
 }
 
 .empty-state {

@@ -130,7 +130,7 @@ class OnyxRpcClient:
         raw_height = sync_info.get("latest_block_height", "0")
         try:
             height = int(raw_height)
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise RpcUnavailableError(f"Invalid block height: {raw_height!r}") from exc
         return {
             "network": str(node_info.get("network") or "unknown"),

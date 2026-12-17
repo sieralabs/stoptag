@@ -89,7 +89,7 @@
 
   function statusClass(status) {
     const allowed = new Set(["AVAILABLE", "CHECKED_OUT", "HELD", "REPAIR_RECORDED"]);
-    return allowed.has(status) ? `status-${status}` : "status-CHECKED_OUT";
+    return allowed.has(status) ? `status-${status}` : "status-UNKNOWN";
   }
 
   function clearEl(node) {
@@ -483,16 +483,16 @@
     try {
       const controller = new AbortController();
       const timerId = window.setTimeout(() => controller.abort(), 10000);
-      let resp;
+      let desk;
       try {
-        resp = await fetch("/api/desk", { cache: "no-store", signal: controller.signal });
+        const resp = await fetch("/api/desk", { cache: "no-store", signal: controller.signal });
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}`);
+        }
+        desk = await resp.json();
       } finally {
         window.clearTimeout(timerId);
       }
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
-      }
-      const desk = await resp.json();
       state.desk = desk;
 
       const assets = Array.isArray(desk.assets) ? desk.assets : [];
@@ -534,7 +534,7 @@
     for (const chip of els.filterBar.querySelectorAll(".filter-chip")) {
       const active = chip === btn;
       chip.classList.toggle("active", active);
-      chip.setAttribute("aria-selected", active ? "true" : "false");
+      chip.setAttribute("aria-pressed", active ? "true" : "false");
     }
     renderBoard();
   });

@@ -91,12 +91,12 @@
           </div>
         </div>
 
-        <div class="filter-bar" id="filterBar" role="tablist" aria-label="Filter by status">
-          <button type="button" class="filter-chip active" role="tab" aria-selected="true" data-filter="ALL">All</button>
-          <button type="button" class="filter-chip" role="tab" aria-selected="false" data-filter="AVAILABLE">Available</button>
-          <button type="button" class="filter-chip" role="tab" aria-selected="false" data-filter="CHECKED_OUT">Checked Out</button>
-          <button type="button" class="filter-chip" role="tab" aria-selected="false" data-filter="HELD">Held</button>
-          <button type="button" class="filter-chip" role="tab" aria-selected="false" data-filter="REPAIR_RECORDED">Repair Recorded</button>
+        <div class="filter-bar" id="filterBar" role="group" aria-label="Filter by status">
+          <button type="button" class="filter-chip active" aria-pressed="true" data-filter="ALL">All</button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-filter="AVAILABLE">Available</button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-filter="CHECKED_OUT">Checked Out</button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-filter="HELD">Held</button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-filter="REPAIR_RECORDED">Repair Recorded</button>
         </div>
 
         <div class="asset-list" id="assetList" role="listbox" aria-label="Registered equipment"></div>
