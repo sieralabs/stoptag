@@ -298,6 +298,15 @@
 
   function renderHeroChips(desk) {
     const assets = Array.isArray(desk.assets) ? desk.assets : [];
+    const chipsKey = assets.map((a) => `${a.id}:${a.status}`).join("|");
+    if (els.heroAssetChips.dataset.chipsKey === chipsKey) {
+      syncHeroChipSelection();
+      return;
+    }
+    const activeEl = document.activeElement;
+    const focusedId =
+      activeEl && els.heroAssetChips.contains(activeEl) ? activeEl.dataset.assetId : null;
+    els.heroAssetChips.dataset.chipsKey = chipsKey;
     clearEl(els.heroAssetChips);
 
     for (const asset of assets) {
@@ -320,6 +329,15 @@
         selectAsset(asset.id, { triggerPrinter: true });
       });
       els.heroAssetChips.appendChild(btn);
+      if (focusedId && asset.id === focusedId) {
+        btn.focus({ preventScroll: true });
+      }
+    }
+    if (focusedId && !els.heroAssetChips.contains(document.activeElement)) {
+      const fallbackChip = els.heroAssetChips.querySelector(".hero-chip");
+      if (fallbackChip) {
+        fallbackChip.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -641,6 +659,12 @@
 
   function renderInspector(asset, options = {}) {
     if (!asset || !state.desk) {
+      if (els.inspectorBody.contains(document.activeElement)) {
+        const fallback = els.assetList.querySelector(".fleet-card") || els.searchInput;
+        if (fallback) {
+          fallback.focus({ preventScroll: true });
+        }
+      }
       els.inspectorEmpty.classList.remove("hidden");
       els.inspectorBody.classList.add("hidden");
       renderPrinterPreview(null);
@@ -1231,6 +1255,7 @@
     if (els.liveTagSection) {
       const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       els.liveTagSection.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      els.liveTagSection.focus({ preventScroll: true });
     }
   });
 

@@ -17,9 +17,9 @@
   --line: rgba(244, 239, 228, 0.14);
   --line-strong: rgba(244, 239, 228, 0.28);
   --paper-line: rgba(22, 20, 15, 0.2);
-  --display: Bricolage Grotesque, system-ui, -apple-system, sans-serif;
-  --serif: Instrument Serif, Georgia, serif;
-  --mono: IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace;
+  --display: "Bricolage Grotesque", system-ui, -apple-system, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 *,
@@ -29,6 +29,7 @@
 }
 
 html {
+  background-color: #0e0d0b;
   scroll-behavior: smooth;
   overflow-x: clip;
 }
@@ -36,7 +37,7 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--bg);
+  background-color: #0e0d0b;
   background-image:
     radial-gradient(640px 420px at 4% 0%, rgba(215, 255, 63, 0.08), transparent 65%),
     radial-gradient(580px 420px at 96% 18%, rgba(255, 90, 31, 0.09), transparent 65%),
@@ -53,7 +54,7 @@ body {
 
 /* Subtle tactical grain overlay */
 body::before {
-  content: ;
+  content: "";
   position: fixed;
   inset: 0;
   pointer-events: none;
@@ -82,6 +83,7 @@ button {
   outline-color: var(--acc-2);
 }
 
+[hidden],
 .hidden {
   display: none !important;
 }
@@ -99,10 +101,8 @@ button {
   top: 0;
   z-index: 60;
   height: 56px;
-  background: rgba(14, 13, 11, 0.84);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
+  background-color: #11100e;
+  border-bottom: 1px solid var(--line-strong);
 }
 
 .topbar-inner {
@@ -182,7 +182,7 @@ button {
   padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   font-size: 0.74rem;
   color: var(--text);
   white-space: nowrap;
@@ -192,18 +192,18 @@ button {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--acc);
+  background-color: var(--acc);
   box-shadow: 0 0 8px rgba(215, 255, 63, 0.75);
   flex-shrink: 0;
 }
 
 .pulse-dot.stale {
-  background: var(--acc-2);
+  background-color: var(--acc-2);
   box-shadow: 0 0 8px rgba(255, 90, 31, 0.75);
 }
 
 .pulse-dot.error {
-  background: var(--crimson);
+  background-color: var(--crimson);
   box-shadow: 0 0 8px rgba(220, 38, 38, 0.85);
 }
 
@@ -211,7 +211,7 @@ button {
   padding: 5px 11px;
   border-radius: 6px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-elev);
+  background-color: var(--bg-elev);
   color: var(--text);
   font-size: 0.72rem;
   font-weight: 500;
@@ -228,7 +228,7 @@ button {
 /* Full-bleed Live Onyx Marquee Ticker */
 .marquee-strip {
   width: 100%;
-  background: var(--acc);
+  background-color: var(--acc);
   color: var(--ink);
   border-bottom: 2px solid var(--ink);
   overflow: hidden;
@@ -272,19 +272,19 @@ button {
   height: 7px;
   border-radius: 50%;
   flex-shrink: 0;
-  background: var(--ink);
+  background-color: var(--ink);
 }
 
 .mq-dot.status-HELD {
-  background: var(--crimson);
+  background-color: var(--crimson);
 }
 
 .mq-dot.status-REPAIR_RECORDED {
-  background: var(--acc-2);
+  background-color: var(--acc-2);
 }
 
 .mq-dot.status-AVAILABLE {
-  background: var(--emerald);
+  background-color: var(--emerald);
 }
 
 @keyframes mq {
@@ -304,8 +304,8 @@ button {
 .rpc-banner {
   margin-bottom: 18px;
   padding: 10px 14px;
-  border: 1px solid rgba(255, 90, 31, 0.55);
-  background: rgba(255, 90, 31, 0.12);
+  border: 1px solid var(--acc-2);
+  background-color: #291812;
   color: var(--text);
   font-size: 0.8rem;
   border-radius: 6px;
@@ -319,6 +319,7 @@ button {
   padding: 4px 10px;
   border: 1px dashed var(--line-strong);
   border-radius: 4px;
+  background-color: var(--bg-2);
   font-size: 0.71rem;
   font-weight: 600;
   letter-spacing: 0.09em;
@@ -334,7 +335,7 @@ button {
   gap: 8px;
   min-height: 42px;
   padding: 9px 18px;
-  background: var(--acc);
+  background-color: var(--acc);
   color: var(--ink);
   border: 2px solid var(--ink);
   box-shadow: 5px 5px 0 var(--acc-2);
@@ -364,7 +365,7 @@ button {
   gap: 6px;
   min-height: 42px;
   padding: 9px 14px;
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   color: var(--text);
   border: 1px solid var(--line-strong);
   font-family: var(--mono);
@@ -386,7 +387,7 @@ button {
   padding: 4px 10px;
   border-radius: 4px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-elev);
+  background-color: var(--bg-elev);
   color: var(--text);
   font-size: 0.7rem;
   font-weight: 500;
@@ -407,7 +408,7 @@ button {
   padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   color: var(--text-muted);
   font-size: 0.72rem;
   white-space: nowrap;
@@ -479,7 +480,7 @@ button {
   gap: 10px;
   max-width: 560px;
   padding: 7px 9px 7px 12px;
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   border: 1px solid var(--line-strong);
   border-radius: 6px;
   margin-bottom: 18px;
@@ -523,7 +524,7 @@ button {
   padding: 8px 12px;
   border-radius: 6px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   color: var(--text-muted);
   font-size: 0.75rem;
   font-weight: 500;
@@ -537,7 +538,7 @@ button {
 
 .hero-chip.active {
   border-color: var(--acc);
-  background: rgba(215, 255, 63, 0.12);
+  background-color: #232614;
   color: var(--acc);
 }
 
@@ -545,23 +546,23 @@ button {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--text-muted);
+  background-color: var(--text-muted);
 }
 
 .chip-dot.status-AVAILABLE {
-  background: var(--acc);
+  background-color: var(--acc);
 }
 
 .chip-dot.status-HELD {
-  background: var(--crimson);
+  background-color: var(--crimson);
 }
 
 .chip-dot.status-REPAIR_RECORDED {
-  background: var(--acc-2);
+  background-color: var(--acc-2);
 }
 
 .chip-dot.status-CHECKED_OUT {
-  background: #60a5fa;
+  background-color: #60a5fa;
 }
 
 /* Thermal 80mm Tag Printer Slot */
@@ -576,7 +577,8 @@ button {
   max-width: 440px;
   padding: 14px 16px 18px;
   border-radius: 12px;
-  background: linear-gradient(180deg, #211e19 0%, #14120f 100%);
+  background-color: #171511;
+  background-image: linear-gradient(180deg, #211e19 0%, #14120f 100%);
   border: 1px solid var(--line-strong);
   box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
 }
@@ -608,24 +610,24 @@ button {
 }
 
 .led-amber {
-  background: #f59e0b;
+  background-color: #f59e0b;
   box-shadow: 0 0 6px rgba(245, 158, 11, 0.65);
 }
 
 .led-coral {
-  background: var(--acc-2);
+  background-color: var(--acc-2);
   box-shadow: 0 0 6px rgba(255, 90, 31, 0.65);
 }
 
 .led-lime {
-  background: var(--acc);
+  background-color: var(--acc);
   box-shadow: 0 0 7px rgba(215, 255, 63, 0.75);
 }
 
 .printer-slit {
   height: 10px;
   border-radius: 5px;
-  background: #070605;
+  background-color: #070605;
   border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.9);
   margin-inline: 8px;
@@ -725,7 +727,7 @@ button {
 
 .receipt-verdict {
   padding: 6px 8px;
-  background: var(--ink);
+  background-color: var(--ink);
   color: var(--paper);
   font-size: 0.68rem;
   font-weight: 600;
@@ -752,12 +754,12 @@ button {
 /* Serrated Paper Shared Utility */
 .serrated-paper {
   position: relative;
-  background: var(--paper);
+  background-color: var(--paper);
   color: var(--ink);
 }
 
 .serrated-paper::after {
-  content: ;
+  content: "";
   position: absolute;
   left: 0;
   right: 0;
@@ -825,19 +827,19 @@ button {
 }
 
 .dot-ink {
-  background: var(--ink);
+  background-color: var(--ink);
 }
 
 .dot-emerald {
-  background: var(--emerald);
+  background-color: var(--emerald);
 }
 
 .dot-crimson {
-  background: var(--crimson);
+  background-color: var(--crimson);
 }
 
 .dot-coral {
-  background: var(--acc-2);
+  background-color: var(--acc-2);
 }
 
 .kpi-value {
@@ -868,38 +870,39 @@ button {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   border: 1.5px solid var(--ink);
-  background: transparent;
+  background-color: var(--paper);
   color: var(--ink);
   white-space: nowrap;
 }
 
 .status-AVAILABLE {
   border-color: var(--emerald);
-  background: rgba(21, 128, 61, 0.12);
+  background-color: #dcebe0;
   color: #14532d;
 }
 
 .status-HELD {
   border-color: var(--crimson-paper);
-  background: rgba(220, 38, 38, 0.13);
+  background-color: #f6dddd;
   color: #991b1b;
 }
 
 .status-REPAIR_RECORDED {
   border-color: var(--amber-paper);
-  background: rgba(180, 83, 9, 0.13);
+  background-color: #f5e6d2;
   color: #92400e;
 }
 
 .status-CHECKED_OUT {
   border-color: #1d4ed8;
-  background: rgba(29, 78, 216, 0.12);
+  background-color: #dce5f7;
   color: #1e3a8a;
 }
 
 /* Section Headers */
 .section-block {
   margin-top: 54px;
+  scroll-margin-top: 76px;
 }
 
 .section-head {
@@ -928,6 +931,7 @@ button {
   padding: 28px;
   border: 1px dashed var(--line-strong);
   border-radius: 8px;
+  background-color: var(--bg-2);
   text-align: center;
   color: var(--text-muted);
 }
@@ -1024,7 +1028,7 @@ button {
 
 .tag-verdict-bar {
   padding: 9px 12px;
-  background: var(--ink);
+  background-color: var(--ink);
   color: var(--paper);
   font-size: 0.74rem;
   font-weight: 600;
@@ -1035,17 +1039,17 @@ button {
 }
 
 .tag-verdict-bar.verdict-HELD {
-  background: var(--crimson-paper);
+  background-color: var(--crimson-paper);
   color: #ffffff;
 }
 
 .tag-verdict-bar.verdict-AVAILABLE {
-  background: var(--emerald);
+  background-color: var(--emerald);
   color: #ffffff;
 }
 
 .tag-verdict-bar.verdict-REPAIR_RECORDED {
-  background: #92400e;
+  background-color: #92400e;
   color: #ffffff;
 }
 
@@ -1059,7 +1063,7 @@ button {
 
 .qr-frame {
   padding: 8px;
-  background: #ffffff;
+  background-color: #ffffff;
   border: 2px solid var(--ink);
   line-height: 0;
 }
@@ -1122,11 +1126,16 @@ button {
 .guard-panel,
 .signer-panel,
 .dark-card {
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 18px 20px;
   min-width: 0;
+}
+
+.guard-panel,
+#roles {
+  scroll-margin-top: 76px;
 }
 
 .panel-head-row {
@@ -1166,7 +1175,7 @@ button {
   padding: 8px 13px;
   border-radius: 6px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-elev);
+  background-color: var(--bg-elev);
   color: var(--text-muted);
   font-size: 0.76rem;
   font-weight: 500;
@@ -1181,7 +1190,7 @@ button {
 
 .sim-btn.active {
   border-color: var(--acc);
-  background: rgba(215, 255, 63, 0.14);
+  background-color: #242714;
   color: var(--acc);
   font-weight: 600;
 }
@@ -1193,7 +1202,7 @@ button {
   padding: 14px 16px;
   border-radius: 8px;
   border: 1px dashed var(--line-strong);
-  background: rgba(14, 13, 11, 0.72);
+  background-color: #11100d;
   margin-bottom: 12px;
   min-height: 68px;
 }
@@ -1213,13 +1222,13 @@ button {
 }
 
 .rubber-stamp.rejected {
-  color: #f87171;
-  background: rgba(220, 38, 38, 0.12);
+  color: #fca5a5;
+  background-color: #2a1414;
 }
 
 .rubber-stamp.allowed {
-  color: #4ade80;
-  background: rgba(21, 128, 61, 0.14);
+  color: #86efac;
+  background-color: #12261a;
 }
 
 .rubber-stamp.slamming {
@@ -1265,7 +1274,7 @@ button {
   padding: 13px 14px;
   border-radius: 6px;
   border: 1px solid var(--line);
-  background: #090807;
+  background-color: #090807;
   color: var(--acc);
   font-family: var(--mono);
   font-size: 0.74rem;
@@ -1282,6 +1291,7 @@ button {
   padding: 4px 10px;
   border-radius: 999px;
   border: 1px solid var(--line-strong);
+  background-color: var(--bg-elev);
   font-size: 0.69rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -1290,20 +1300,20 @@ button {
 }
 
 .sep-badge.ok {
-  border-color: rgba(74, 222, 128, 0.5);
-  background: rgba(21, 128, 61, 0.18);
+  border-color: #22c55e;
+  background-color: #12261a;
   color: #86efac;
 }
 
 .sep-badge.pending {
-  border-color: rgba(255, 90, 31, 0.55);
-  background: rgba(255, 90, 31, 0.15);
+  border-color: var(--acc-2);
+  background-color: #2a1810;
   color: #fdba74;
 }
 
 .sep-badge.warn {
-  border-color: rgba(248, 113, 113, 0.55);
-  background: rgba(220, 38, 38, 0.16);
+  border-color: #ef4444;
+  background-color: #2a1414;
   color: #fca5a5;
 }
 
@@ -1319,7 +1329,7 @@ button {
   padding: 14px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--bg-elev);
+  background-color: var(--bg-elev);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -1343,6 +1353,7 @@ button {
   padding: 2px 7px;
   border-radius: 4px;
   border: 1px solid var(--line-strong);
+  background-color: var(--bg-2);
   font-size: 0.65rem;
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -1351,12 +1362,14 @@ button {
 }
 
 .signer-pill.ok {
-  border-color: rgba(74, 222, 128, 0.45);
+  border-color: #22c55e;
+  background-color: #12261a;
   color: #86efac;
 }
 
 .signer-pill.pending {
-  border-color: rgba(255, 90, 31, 0.5);
+  border-color: var(--acc-2);
+  background-color: #2a1810;
   color: #fdba74;
 }
 
@@ -1384,7 +1397,7 @@ button {
 .glossary-details {
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--bg-2);
+  background-color: var(--bg-2);
 }
 
 .glossary-summary {
@@ -1418,9 +1431,8 @@ button {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 18px;
-  padding: 0 16px 16px;
+  padding: 12px 16px 16px;
   border-top: 1px dashed var(--line);
-  padding-top: 12px;
 }
 
 .glossary-item {
@@ -1477,7 +1489,7 @@ button {
   padding: 7px 30px 7px 11px;
   border-radius: 6px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   color: var(--text);
   font-family: var(--mono);
   font-size: 0.76rem;
@@ -1493,6 +1505,7 @@ button {
   padding: 1px 6px;
   border-radius: 4px;
   border: 1px solid var(--line);
+  background-color: var(--bg-elev);
   font-size: 0.68rem;
   color: var(--text-muted);
   pointer-events: none;
@@ -1508,7 +1521,7 @@ button {
   padding: 6px 11px;
   border-radius: 6px;
   border: 1px solid var(--line-strong);
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   color: var(--text-muted);
   font-size: 0.73rem;
   font-weight: 500;
@@ -1521,7 +1534,7 @@ button {
 
 .filter-chip.active {
   border-color: var(--acc);
-  background: var(--acc);
+  background-color: var(--acc);
   color: var(--ink);
   font-weight: 600;
 }
@@ -1630,7 +1643,7 @@ button {
 }
 
 .audit-card {
-  background: var(--bg-2);
+  background-color: var(--bg-2);
   border: 1px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
@@ -1646,6 +1659,7 @@ button {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.77rem;
+  background-color: var(--bg-2);
 }
 
 .audit-table th,
@@ -1661,7 +1675,7 @@ button {
   font-weight: 600;
   letter-spacing: 0.09em;
   color: var(--text-muted);
-  background: rgba(255, 255, 255, 0.02);
+  background-color: #1b1814;
 }
 
 .audit-table tbody tr:last-child td {
@@ -1669,14 +1683,14 @@ button {
 }
 
 .audit-table tbody tr:hover {
-  background: rgba(215, 255, 63, 0.04);
+  background-color: #1c1d13;
 }
 
 .rev-pill {
   display: inline-block;
   padding: 2px 7px;
   border-radius: 4px;
-  background: var(--bg-elev);
+  background-color: var(--bg-elev);
   border: 1px solid var(--line-strong);
   color: var(--acc);
   font-weight: 600;
@@ -1689,32 +1703,35 @@ button {
   font-size: 0.71rem;
   font-weight: 600;
   border: 1px solid var(--line-strong);
+  background-color: var(--bg-elev);
+  color: var(--text);
 }
 
 .tx-fault-returned,
 .tx-held,
 .tx-fault-reported {
-  border-color: rgba(248, 113, 113, 0.5);
+  border-color: #ef4444;
   color: #fca5a5;
-  background: rgba(220, 38, 38, 0.14);
+  background-color: #2a1414;
 }
 
 .tx-repair-recorded {
-  border-color: rgba(255, 90, 31, 0.5);
+  border-color: var(--acc-2);
   color: #fdba74;
-  background: rgba(255, 90, 31, 0.14);
+  background-color: #2a1810;
 }
 
 .tx-repair-cleared {
-  border-color: rgba(74, 222, 128, 0.5);
+  border-color: #22c55e;
   color: #86efac;
-  background: rgba(21, 128, 61, 0.16);
+  background-color: #12261a;
 }
 
 .tx-issued,
 .tx-returned,
 .tx-registered {
   border-color: var(--line-strong);
+  background-color: var(--bg-elev);
   color: var(--text);
 }
 
@@ -1727,8 +1744,8 @@ button {
 .role-tag {
   padding: 1px 6px;
   border-radius: 3px;
-  background: rgba(215, 255, 63, 0.12);
-  border: 1px solid rgba(215, 255, 63, 0.35);
+  background-color: #232614;
+  border: 1px solid #6b7d24;
   color: var(--acc);
   font-size: 0.66rem;
   font-weight: 600;
@@ -1736,11 +1753,13 @@ button {
 
 .code-pill-fault {
   color: #fca5a5;
+  background-color: var(--bg-2);
   font-weight: 600;
 }
 
 .code-pill-repair {
   color: #fdba74;
+  background-color: var(--bg-2);
   font-weight: 600;
 }
 
@@ -1772,7 +1791,7 @@ button {
   padding: 12px 14px;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--bg-elev);
+  background-color: var(--bg-elev);
 }
 
 .invariant-item {
@@ -1835,6 +1854,7 @@ button {
 /* Footer & Toast */
 .site-footer {
   border-top: 1px solid var(--line);
+  background-color: #0e0d0b;
   padding: 18px 0 34px;
 }
 
@@ -1857,9 +1877,8 @@ button {
   transform: translate(-50%, 16px);
   opacity: 0;
   pointer-events: none;
-  min-height: 42px;
-  padding: 9px 18px;
-  background: var(--acc);
+  padding: 10px 18px;
+  background-color: var(--acc);
   color: var(--ink);
   border: 2px solid var(--ink);
   box-shadow: 4px 4px 0 var(--acc-2);
@@ -1961,7 +1980,7 @@ button {
     width: 100%;
   }
 
-  .marquee-group[aria-hidden=true] {
+  .marquee-group[aria-hidden="true"] {
     display: none;
   }
 
@@ -1977,6 +1996,7 @@ button {
     margin: 12mm;
   }
 
+  html,
   body {
     background: #ffffff !important;
     color: #000000 !important;
@@ -1998,11 +2018,15 @@ button {
 
   .main-content,
   .section-block,
-  .tag-workspace,
+  .tag-workspace:not(.hidden),
   .tag-left-col {
     margin: 0 !important;
     padding: 0 !important;
     display: block !important;
+  }
+
+  #inspectorBody.hidden {
+    display: none !important;
   }
 
   #printableQrTag {

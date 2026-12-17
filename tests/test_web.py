@@ -29,7 +29,7 @@ from web.qr import (
     encode_qr_matrix,
     render_qr_svg,
 )
-from web.server import Config, DeskService, _serialize_bootstrap_json, create_server
+from web.server import Config, DeskService, RpcUnavailableError, _serialize_bootstrap_json, create_server
 
 
 ADMIN_ADDR = "g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq"
@@ -485,7 +485,12 @@ def _make_mock_rpc_handler(state: _MockRpcState):
                 qs = parse_qs(parsed.query)
                 raw_hex = (qs.get("data") or [""])[0]
                 if raw_hex.startswith("0x"):
-                    query_str = bytes.fromhex(raw_hex[2:]).decode("utf-8")
+                    try:
+                        query_str = bytes.fromhex(raw_hex[2:]).decode("utf-8")
+                    except (ValueError, UnicodeDecodeError):
+                        self.send_response(HTTPStatus.BAD_REQUEST)
+                        self.end_headers()
+                        return
                 else:
                     query_str = unquote(raw_hex).strip('"')
 
@@ -549,6 +554,7 @@ class ServerIntegrationTests(unittest.TestCase):
         self.base = f"http://127.0.0.1:{self.web_server.server_address[1]}"
 
     def tearDown(self) -> None:
+        self.web_server.service.stop_background_refresh()
         self.web_server.shutdown()
         self.web_server.server_close()
         self.rpc_server.shutdown()
@@ -649,7 +655,8 @@ class ServerIntegrationTests(unittest.TestCase):
 
         # Force cache expiry + RPC failure -> serves stale snapshot immediately (non-blocking SWR)
         self.rpc_state.fail = True
-        self.web_server.service._cached_at_mono = time.monotonic() - 100.0
+        with self.web_server.service._lock:
+            self.web_server.service._cached_at_mono = time.monotonic() - 100.0
         st_stale, _, raw_stale = self._get("/api/desk")
         self.assertEqual(st_stale, 200)
         stale_data = json.loads(raw_stale)
@@ -666,9 +673,10 @@ class ServerIntegrationTests(unittest.TestCase):
 
         # Cold cache + RPC failure -> clean 503
         cold_service = DeskService(self.cfg)
-        with self.assertRaises(Exception):
+        with self.assertRaises(RpcUnavailableError):
             cold_service.get_desk()
-        self.web_server.service._snapshot = None
+        with self.web_server.service._lock:
+            self.web_server.service._snapshot = None
         st_cold, _, raw_cold = self._get("/api/health")
         self.assertEqual(st_cold, 503)
         self.assertFalse(json.loads(raw_cold)["ok"])
