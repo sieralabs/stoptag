@@ -80,7 +80,7 @@ _SPECS: tuple[_VersionSpec, ...] = (
     _VersionSpec(8, "M", 0b00, 22, ((2, 38), (2, 39))),
     _VersionSpec(9, "M", 0b00, 22, ((3, 36), (2, 37))),
     _VersionSpec(10, "M", 0b00, 26, ((4, 43), (1, 44))),
-    _VersionSpec(10, "L", 0b01, 18, ((6, 45), (2, 46))),
+    _VersionSpec(10, "L", 0b01, 18, ((2, 68), (2, 69))),
 )
 
 _ALIGNMENT_CENTERS: dict[int, tuple[int, ...]] = {

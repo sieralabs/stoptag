@@ -26,6 +26,7 @@ DEFAULT_RPC_URL = "https://rpc.onyx.testnets.gno.land"
 DEFAULT_PKG_PATH = "gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp"
 DEFAULT_GNOWEB_BASE = "https://onyx.testnets.gno.land"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+MAX_RPC_BODY_BYTES = 2 * 1024 * 1024
 
 _MIME_OVERRIDES = {
     ".html": "text/html; charset=utf-8",
@@ -78,6 +79,12 @@ def build_gnoweb_url(gnoweb_base: str, pkg_path: str, suffix: str = "") -> str:
     return f"{gnoweb_base.rstrip('/')}/{rel}{suffix}"
 
 
+def _require_dict(value: Any, label: str) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        raise RpcUnavailableError(f"Unexpected RPC {label} shape")
+    return value
+
+
 class OnyxRpcClient:
     """Minimal read-only client for Gno Tendermint/BFT JSON-RPC endpoints."""
 
@@ -86,14 +93,23 @@ class OnyxRpcClient:
         self.timeout = timeout
 
     def _get_json(self, url: str) -> dict[str, Any]:
-        req = Request(url, headers={"Accept": "application/json", "User-Agent": "stoptag-web/1.0"})
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise RpcUnavailableError("Invalid RPC URL")
         try:
+            req = Request(
+                url,
+                headers={"Accept": "application/json", "User-Agent": "stoptag-web/1.0"},
+            )
             with urlopen(req, timeout=self.timeout) as resp:
-                raw = resp.read()
-        except (HTTPError, URLError, OSError, TimeoutError) as exc:
+                raw = resp.read(MAX_RPC_BODY_BYTES + 1)
+        except (HTTPError, URLError, OSError, TimeoutError, ValueError) as exc:
             raise RpcUnavailableError(f"RPC request failed: {exc}") from exc
+
+        if len(raw) > MAX_RPC_BODY_BYTES:
+            raise RpcUnavailableError("RPC response exceeded size limit")
         try:
-            data = json.loads(raw.decode("utf-8"))
+            data = json.loads(raw.decode("utf-8-sig"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise RpcUnavailableError(f"Invalid RPC JSON response: {exc}") from exc
         if not isinstance(data, dict):
@@ -104,9 +120,9 @@ class OnyxRpcClient:
 
     def fetch_status(self) -> dict[str, Any]:
         payload = self._get_json(f"{self.base_url}/status")
-        result = payload.get("result") or {}
-        node_info = result.get("node_info") or {}
-        sync_info = result.get("sync_info") or {}
+        result = _require_dict(payload.get("result"), "status.result")
+        node_info = _require_dict(result.get("node_info") or {}, "status.node_info")
+        sync_info = _require_dict(result.get("sync_info") or {}, "status.sync_info")
         raw_height = sync_info.get("latest_block_height", "0")
         try:
             height = int(raw_height)
@@ -123,15 +139,15 @@ class OnyxRpcClient:
         q_path = quote('"vm/qrender"', safe="")
         url = f"{self.base_url}/abci_query?path={q_path}&data={hex_data}"
         payload = self._get_json(url)
-        result = payload.get("result") or {}
-        response = result.get("response") or {}
-        resp_base = response.get("ResponseBase") or {}
+        result = _require_dict(payload.get("result"), "abci_query.result")
+        response = _require_dict(result.get("response"), "abci_query.response")
+        resp_base = _require_dict(response.get("ResponseBase"), "abci_query.ResponseBase")
         err = resp_base.get("Error")
         if err:
             raise RpcUnavailableError(f"ABCI query error: {err}")
         b64_data = resp_base.get("Data")
-        if not b64_data:
-            return ""
+        if not isinstance(b64_data, str) or not b64_data:
+            raise RpcUnavailableError("Missing ABCI render data")
         try:
             return base64.b64decode(b64_data).decode("utf-8")
         except (ValueError, UnicodeDecodeError) as exc:

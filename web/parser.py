@@ -80,7 +80,7 @@ def parse_asset_markdown(
     if not stripped or stripped.startswith("# StopTag asset not found"):
         return None
 
-    parsed_id = asset_id or ""
+    parsed_id: str | None = None
     status = "UNKNOWN"
     revision = 0
     updated_at: str | None = None
@@ -143,7 +143,9 @@ def parse_asset_markdown(
         elif m := _CLEARED_BY_RE.match(line):
             cleared_by = m.group("addr")
 
-    if not parsed_id:
+    if not parsed_id or status == "UNKNOWN" or revision <= 0:
+        return None
+    if asset_id is not None and parsed_id != asset_id:
         return None
 
     distinct_clearance: bool | None = None

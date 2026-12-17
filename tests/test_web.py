@@ -366,6 +366,12 @@ class ParserTests(unittest.TestCase):
         self.assertIsNone(
             parse_asset_markdown("# StopTag asset not found\n\nNo registered asset exists.\n")
         )
+        self.assertIsNone(
+            parse_asset_markdown("# Unknown page\n\n- Status: **AVAILABLE**\n- Revision: `1`\n", asset_id="DRILL-03")
+        )
+        self.assertIsNone(
+            parse_asset_markdown(SAMPLE_ASSETS_MD["DRILL-03"], asset_id="OTHER-99")
+        )
 
 
 class QrTests(unittest.TestCase):
@@ -375,6 +381,7 @@ class QrTests(unittest.TestCase):
             f"https://onyx.testnets.gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/MAX-LEN-ASSET-ID-24-CHAR",
             "https://stoptag.sieralabs.com/?asset=DRILL-03",
             "https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/EXTRA-LONG-VERSION-7-PLUS-CHECK-0123456789ABCDEF",
+            "https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/V10-L-CAPACITY-CHECK-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
         ]
         for url in urls:
             svg = render_qr_svg(url)
@@ -597,6 +604,53 @@ class ServerIntegrationTests(unittest.TestCase):
         st_cold, _, raw_cold = self._get("/api/health")
         self.assertEqual(st_cold, 503)
         self.assertFalse(json.loads(raw_cold)["ok"])
+
+
+    def test_rpc_malformed_shapes_and_bom(self) -> None:
+        from web.server import OnyxRpcClient, RpcUnavailableError
+
+        client = OnyxRpcClient("not-a-url")
+        with self.assertRaises(RpcUnavailableError):
+            client.fetch_status()
+
+        # Test UTF-8 BOM + non-dict result handling via custom mock handler
+        class EdgeRpcHandler(BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args) -> None:  # noqa: A002
+                return
+
+            def do_GET(self) -> None:
+                parsed = urlparse(self.path)
+                if parsed.path == "/status":
+                    body = ("\ufeff" + json.dumps({
+                        "jsonrpc": "2.0",
+                        "result": {
+                            "node_info": {"network": "onyx-1"},
+                            "sync_info": {"latest_block_height": "99", "latest_block_time": "2026-12-17T00:00:00Z"},
+                        },
+                    })).encode("utf-8")
+                else:
+                    body = json.dumps({
+                        "jsonrpc": "2.0",
+                        "result": {"response": {"ResponseBase": {"Data": None}}},
+                    }).encode("utf-8")
+                self.send_response(HTTPStatus.OK)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        edge_srv = ThreadingHTTPServer(("127.0.0.1", 0), EdgeRpcHandler)
+        edge_t = threading.Thread(target=edge_srv.serve_forever, daemon=True)
+        edge_t.start()
+        try:
+            edge_client = OnyxRpcClient(f"http://127.0.0.1:{edge_srv.server_address[1]}")
+            st = edge_client.fetch_status()
+            self.assertEqual(st["height"], 99)
+            with self.assertRaises(RpcUnavailableError):
+                edge_client.query_render(f"{PKG_PATH}:")
+        finally:
+            edge_srv.shutdown()
+            edge_srv.server_close()
 
 
 if __name__ == "__main__":

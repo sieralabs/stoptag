@@ -6,6 +6,7 @@
     filter: "ALL",
     search: "",
     selectedId: null,
+    loading: false,
   };
 
   const els = {
@@ -67,6 +68,14 @@
     return "#";
   }
 
+  function shellQuote(raw) {
+    const str = String(raw ?? "");
+    if (/^[a-zA-Z0-9_./:@-]+$/.test(str)) {
+      return str;
+    }
+    return `'${str.replace(/'/g, "'\\''")}'`;
+  }
+
   function shortAddr(addr) {
     if (!addr) return "--";
     if (addr.length <= 18) return addr;
@@ -107,8 +116,9 @@
       document.body.appendChild(ta);
       ta.select();
       try {
-        document.execCommand("copy");
-        onCopied();
+        if (document.execCommand("copy")) {
+          onCopied();
+        }
       } catch (_err) {
         // Ignore copy fallback failures
       }
@@ -121,16 +131,24 @@
     const qAsset = params.get("asset");
     if (qAsset) return qAsset;
     if (window.location.hash.startsWith("#asset/")) {
-      return decodeURIComponent(window.location.hash.slice("#asset/".length));
+      try {
+        return decodeURIComponent(window.location.hash.slice("#asset/".length));
+      } catch (_err) {
+        return null;
+      }
     }
     return null;
   }
 
   function updateUrlSelection(assetId) {
     if (!assetId) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("asset", assetId);
-    window.history.replaceState({}, "", url.toString());
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("asset", assetId);
+      window.history.replaceState({}, "", url.toString());
+    } catch (_err) {
+      // Ignore history errors
+    }
   }
 
   function renderTopAndSummary(desk) {
@@ -183,6 +201,14 @@
     });
   }
 
+  function syncBoardSelection() {
+    for (const btn of els.assetList.querySelectorAll(".asset-item")) {
+      const isSelected = btn.dataset.assetId === state.selectedId;
+      btn.classList.toggle("selected", isSelected);
+      btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+    }
+  }
+
   function renderBoard() {
     clearEl(els.assetList);
     const items = filteredAssets();
@@ -197,6 +223,7 @@
     for (const asset of items) {
       const btn = document.createElement("button");
       btn.type = "button";
+      btn.dataset.assetId = asset.id;
       btn.className = `asset-item${asset.id === state.selectedId ? " selected" : ""}`;
       btn.setAttribute("role", "option");
       btn.setAttribute("aria-selected", asset.id === state.selectedId ? "true" : "false");
@@ -240,7 +267,7 @@
       btn.addEventListener("click", () => {
         state.selectedId = asset.id;
         updateUrlSelection(asset.id);
-        renderBoard();
+        syncBoardSelection();
         renderInspector(asset);
       });
       els.assetList.appendChild(btn);
@@ -262,13 +289,16 @@
   }
 
   function buildSimulateCli(asset, desk) {
-    const pkgPath = desk.pkg_path;
-    const chainId = desk.network || "onyx-1";
-    const remote = "https://rpc.onyx.testnets.gno.land:443";
-    const borrowerExample = (desk.roles && desk.roles.maintainer) || "<borrower-address>";
+    const pkgPath = shellQuote(desk.pkg_path || "");
+    const chainId = shellQuote(desk.network || "onyx-1");
+    const remote = shellQuote("https://rpc.onyx.testnets.gno.land:443");
+    const assetArg = shellQuote(asset.id);
+    const revArg = Number.isInteger(asset.revision) ? String(asset.revision) : shellQuote(asset.revision);
+    const rawMaintainer = desk.roles && desk.roles.maintainer;
+    const borrowerArg = rawMaintainer ? shellQuote(rawMaintainer) : "<borrower-address>";
     return [
       `gnokey maketx call -pkgpath ${pkgPath} \\`,
-      `  -func IssueAsset -args ${asset.id} -args ${borrowerExample} -args ${asset.revision} \\`,
+      `  -func IssueAsset -args ${assetArg} -args ${borrowerArg} -args ${revArg} \\`,
       `  -gas-fee 35000ugnot -gas-wanted 35000000 -max-deposit 1500000ugnot \\`,
       `  -chainid ${chainId} -remote ${remote} -simulate only <desk-key>`,
     ].join("\n");
@@ -429,6 +459,8 @@
   }
 
   async function loadDesk() {
+    if (state.loading) return;
+    state.loading = true;
     try {
       const resp = await fetch("/api/desk", { cache: "no-store" });
       if (!resp.ok) {
@@ -463,6 +495,8 @@
       els.chainText.textContent = "onyx-1 unreachable";
       els.rpcBanner.textContent = `Unable to query live Onyx RPC (${err.message}). Retrying automatically.`;
       els.rpcBanner.classList.remove("hidden");
+    } finally {
+      state.loading = false;
     }
   }
 
@@ -472,7 +506,9 @@
     const nextFilter = btn.dataset.filter || "ALL";
     state.filter = nextFilter;
     for (const chip of els.filterBar.querySelectorAll(".filter-chip")) {
-      chip.classList.toggle("active", chip === btn);
+      const active = chip === btn;
+      chip.classList.toggle("active", active);
+      chip.setAttribute("aria-selected", active ? "true" : "false");
     }
     renderBoard();
   });
