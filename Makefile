@@ -7,15 +7,16 @@ GNOROOT     ?= $(GNO_DIR)/src/gno-$(GNO_VERSION)
 PATH        := $(GNO_DIR)/bin:$(PATH)
 export GNOROOT PATH
 
-REALM   := ./realm
-PKGPATH := gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp
+REALM      := ./realm
+SUBMISSION := ./realm/stoptag
+PKGPATH    := gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp
 
 ONYX_RPC   := https://rpc.onyx.testnets.gno.land:443
 ONYX_CHAIN := onyx-1
 KEY        ?= stoptag-admin
 
 .DEFAULT_GOAL := help
-.PHONY: help toolchain toolchain-check fmt fmt-check lint test gas audit check dev onyx-status onyx-simulate-deploy
+.PHONY: help toolchain toolchain-check fmt fmt-check lint test test-scaffold gas audit check dev onyx-status onyx-simulate-deploy
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
@@ -35,11 +36,14 @@ fmt-check: toolchain-check ## Fail if a realm source is not formatted
 lint: toolchain-check ## Type-check and lint the realm (the chain re-checks types when it enables the package)
 	gno lint $(REALM)/...
 
-test: toolchain-check ## Run the tests; acceptance stubs report SKIP until implemented
-	gno test -v $(REALM)/...
+test: toolchain-check ## Run the submission scenario tests
+	gno test -v $(SUBMISSION)/...
 
-gas: toolchain-check ## Print gas, memory and CPU metrics of the TestGas_* tests
-	gno test -v -print-runtime-metrics -run TestGas $(REALM)/...
+test-scaffold: toolchain-check ## Run framework & acceptance scaffold tests
+	gno test -v $(REALM)
+
+gas: toolchain-check ## Print gas, memory and CPU metrics of the submission tests
+	gno test -v -print-runtime-metrics $(SUBMISSION)/...
 
 audit: toolchain-check ## Check production imports and scan the git history for secrets
 	sh scripts/audit.sh
