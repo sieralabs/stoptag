@@ -178,7 +178,7 @@ make check
 ### 2. Run the Live QR Desk Companion Locally
 
 ```sh
-STOPTAG_WEB_PORT=3018 python3 web/server.py
+STOPTAG_WEB_HOST=127.0.0.1 STOPTAG_WEB_PORT=3018 python3 -m web.server
 # Open http://127.0.0.1:3018/ (read-only; queries live onyx-1 RPC by default)
 ```
 
