@@ -9,7 +9,7 @@ from typing import Any
 ASSET_ID_RE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9-]{1,22}[a-zA-Z0-9]", re.ASCII)
 
 _INDEX_ROW_RE = re.compile(
-    r"^\|\s*`(?P<id>[^`]+)`\s*\|\s*(?P<status>[A-Z_]+)\s*\|\s*(?P<revision>\d+)\s*\|\s*\[[^\]]*\]\((?P<path>[^)]+)\)\s*\|$"
+    r"^\|\s*`(?P<id>[^`]+)`\s*\|\s*(?P<status>[A-Z_]+)\s*\|\s*(?P<revision>\d{1,12})\s*\|\s*\[[^\]]*\]\((?P<path>[^)]+)\)\s*\|$"
 )
 _ROLE_LINE_RE = re.compile(
     r"^-\s*(?P<role>Admin|Desk|Maintainer|Inspector):\s*`(?P<addr>[^`]*)`$"
@@ -17,20 +17,20 @@ _ROLE_LINE_RE = re.compile(
 
 _ASSET_HEADER_RE = re.compile(r"^#\s*StopTag asset\s+`(?P<id>[^`]+)`$")
 _STATUS_RE = re.compile(r"^-\s*Status:\s*\*\*(?P<status>[A-Z_]+)\*\*$")
-_REVISION_RE = re.compile(r"^-\s*Revision:\s*`(?P<rev>\d+)`$")
+_REVISION_RE = re.compile(r"^-\s*Revision:\s*`(?P<rev>\d{1,12})`$")
 _UPDATED_RE = re.compile(
-    r"^-\s*Updated:\s*`(?P<ts>[^`]+)`\s+at height\s+`(?P<height>\d+)`$"
+    r"^-\s*Updated:\s*`(?P<ts>[^`]+)`\s+at height\s+`(?P<height>\d{1,12})`$"
 )
 _BORROWER_RE = re.compile(r"^-\s*Recorded borrower:\s*`(?P<addr>[^`]+)`$")
-_FAULT_CODE_RE = re.compile(r"^-\s*Fault code:\s*`(?P<code>\d+)`$")
-_REPAIR_REV_RE = re.compile(r"^-\s*Repair revision:\s*`(?P<rev>\d+)`$")
-_REPAIR_CODE_RE = re.compile(r"^-\s*Repair code:\s*`(?P<code>\d+)`$")
+_FAULT_CODE_RE = re.compile(r"^-\s*Fault code:\s*`(?P<code>\d{1,12})`$")
+_REPAIR_REV_RE = re.compile(r"^-\s*Repair revision:\s*`(?P<rev>\d{1,12})`$")
+_REPAIR_CODE_RE = re.compile(r"^-\s*Repair code:\s*`(?P<code>\d{1,12})`$")
 _REPAIRER_RE = re.compile(r"^-\s*Repair attested by:\s*`(?P<addr>[^`]+)`$")
-_CLEARED_REV_RE = re.compile(r"^-\s*Cleared repair revision:\s*`(?P<rev>\d+)`$")
+_CLEARED_REV_RE = re.compile(r"^-\s*Cleared repair revision:\s*`(?P<rev>\d{1,12})`$")
 _CLEARED_BY_RE = re.compile(r"^-\s*Clearance attested by:\s*`(?P<addr>[^`]+)`$")
 
 _HISTORY_ROW_RE = re.compile(
-    r"^\|\s*(?P<revision>\d+)\s*\|\s*(?P<transition>[^|]+?)\s*\|\s*`(?P<actor>[^`]+)`\s*\|\s*(?P<height>\d+)\s*\|\s*(?P<timestamp>[^|]+?)\s*\|\s*(?P<fault>\d+)\s*\|\s*(?P<repair>\d+)\s*\|$"
+    r"^\|\s*(?P<revision>\d{1,12})\s*\|\s*(?P<transition>[^|]+?)\s*\|\s*`(?P<actor>[^`]+)`\s*\|\s*(?P<height>\d{1,12})\s*\|\s*(?P<timestamp>[^|]+?)\s*\|\s*(?P<fault>\d{1,12})\s*\|\s*(?P<repair>\d{1,12})\s*\|$"
 )
 
 
@@ -150,7 +150,11 @@ def parse_asset_markdown(
 
     distinct_clearance: bool | None = None
     if repairer and cleared_by:
-        distinct_clearance = repairer != cleared_by
+        distinct_clearance = (
+            repairer != cleared_by
+            and repair_revision is not None
+            and cleared_revision == repair_revision
+        )
 
     return {
         "id": parsed_id,

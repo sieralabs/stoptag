@@ -957,7 +957,10 @@ pre,
     margin: 24px auto;
   }
   .qr-tag-brand,
-  .qr-tag-hint {
-    color: #000000 !important;
+  .qr-tag-hint,
+  .qr-tag-card .status-badge {
+    color: inherit !important;
+    background: #ffffff !important;
+    border-color: currentColor !important;
   }
 }

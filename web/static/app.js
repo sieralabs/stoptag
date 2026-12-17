@@ -210,6 +210,9 @@
   }
 
   function renderBoard() {
+    const activeEl = document.activeElement;
+    const focusedAssetId =
+      activeEl && els.assetList.contains(activeEl) ? activeEl.dataset.assetId : null;
     clearEl(els.assetList);
     const items = filteredAssets();
     if (items.length === 0) {
@@ -271,6 +274,9 @@
         renderInspector(asset);
       });
       els.assetList.appendChild(btn);
+      if (focusedAssetId && asset.id === focusedAssetId) {
+        btn.focus({ preventScroll: true });
+      }
     }
   }
 

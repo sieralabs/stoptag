@@ -6,6 +6,7 @@ import base64
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http import HTTPStatus
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import mimetypes
@@ -103,14 +104,14 @@ class OnyxRpcClient:
             )
             with urlopen(req, timeout=self.timeout) as resp:
                 raw = resp.read(MAX_RPC_BODY_BYTES + 1)
-        except (HTTPError, URLError, OSError, TimeoutError, ValueError) as exc:
+        except (HTTPError, URLError, HTTPException, OSError, TimeoutError, ValueError) as exc:
             raise RpcUnavailableError(f"RPC request failed: {exc}") from exc
 
         if len(raw) > MAX_RPC_BODY_BYTES:
             raise RpcUnavailableError("RPC response exceeded size limit")
         try:
             data = json.loads(raw.decode("utf-8-sig"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
             raise RpcUnavailableError(f"Invalid RPC JSON response: {exc}") from exc
         if not isinstance(data, dict):
             raise RpcUnavailableError("Unexpected RPC payload shape")
@@ -126,8 +127,8 @@ class OnyxRpcClient:
         raw_height = sync_info.get("latest_block_height", "0")
         try:
             height = int(raw_height)
-        except (TypeError, ValueError):
-            height = 0
+        except (TypeError, ValueError) as exc:
+            raise RpcUnavailableError(f"Invalid block height: {raw_height!r}") from exc
         return {
             "network": str(node_info.get("network") or "unknown"),
             "height": height,
@@ -149,7 +150,7 @@ class OnyxRpcClient:
         if not isinstance(b64_data, str) or not b64_data:
             raise RpcUnavailableError("Missing ABCI render data")
         try:
-            return base64.b64decode(b64_data).decode("utf-8")
+            return base64.b64decode(b64_data).decode("utf-8-sig")
         except (ValueError, UnicodeDecodeError) as exc:
             raise RpcUnavailableError(f"Invalid base64 render data: {exc}") from exc
 
@@ -172,6 +173,8 @@ class DeskService:
         assets: list[dict[str, Any]] = []
         for entry in parsed_index["assets"]:
             asset_id = entry["id"]
+            if not is_valid_asset_id(asset_id):
+                continue
             asset_md = self.client.query_render(f"{self.config.pkg_path}:asset/{asset_id}")
             detail = parse_asset_markdown(asset_md, asset_id=asset_id)
             if detail is None:
@@ -327,7 +330,15 @@ class StopTagRequestHandler(BaseHTTPRequestHandler):
         self._handle_request(send_body=True)
 
     def _handle_request(self, send_body: bool) -> None:
-        parsed = urlparse(self.path)
+        try:
+            parsed = urlparse(self.path)
+        except ValueError:
+            self._send_json(
+                HTTPStatus.BAD_REQUEST,
+                {"error": "invalid request target"},
+                send_body=send_body,
+            )
+            return
         raw_path = parsed.path
 
         if raw_path == "/api/health":
@@ -394,7 +405,15 @@ class StopTagRequestHandler(BaseHTTPRequestHandler):
                 return
             cfg = self.server.service.config
             target_url = build_gnoweb_url(cfg.gnoweb_base, cfg.pkg_path, f":asset/{asset_id}")
-            svg = render_qr_svg(target_url).encode("utf-8")
+            try:
+                svg = render_qr_svg(target_url).encode("utf-8")
+            except ValueError as exc:
+                self._send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error": str(exc)},
+                    send_body=send_body,
+                )
+                return
             self._send_bytes(
                 HTTPStatus.OK,
                 svg,
@@ -442,7 +461,11 @@ class StopTagRequestHandler(BaseHTTPRequestHandler):
             content_type = guessed or "application/octet-stream"
 
         cache_control = "no-cache" if ext == ".html" else "public, max-age=3600"
-        data = candidate.read_bytes()
+        try:
+            data = candidate.read_bytes()
+        except OSError:
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"}, send_body=send_body)
+            return
         self._send_bytes(
             HTTPStatus.OK,
             data,

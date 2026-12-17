@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
 import threading
+import time
 import unittest
 from urllib.error import HTTPError
 from urllib.parse import parse_qs, unquote, urlparse
@@ -589,7 +590,7 @@ class ServerIntegrationTests(unittest.TestCase):
 
         # Force cache expiry + RPC failure -> serves stale snapshot gracefully
         self.rpc_state.fail = True
-        self.web_server.service._cached_at_mono = 0.0
+        self.web_server.service._cached_at_mono = time.monotonic() - 100.0
         st_stale, _, raw_stale = self._get("/api/desk")
         self.assertEqual(st_stale, 200)
         stale_data = json.loads(raw_stale)
