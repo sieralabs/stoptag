@@ -11,12 +11,14 @@ REALM      := ./realm
 SUBMISSION := ./realm/stoptag
 PKGPATH    := gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp
 
-ONYX_RPC   := https://rpc.onyx.testnets.gno.land:443
-ONYX_CHAIN := onyx-1
+MAINNET_RPC   := https://rpc.gno.land:443
+MAINNET_CHAIN := gnoland-1
+ONYX_RPC      := https://rpc.onyx.testnets.gno.land:443
+ONYX_CHAIN    := onyx-1
 KEY        ?= stoptag-admin
 
 .DEFAULT_GOAL := help
-.PHONY: help toolchain toolchain-check fmt fmt-check lint test test-scaffold gas audit check dev onyx-status onyx-simulate-deploy
+.PHONY: help toolchain toolchain-check fmt fmt-check lint test test-scaffold gas audit check dev mainnet-status mainnet-simulate-deploy onyx-status onyx-simulate-deploy
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-22s %s\n", $$1, $$2}'
@@ -60,3 +62,11 @@ onyx-simulate-deploy: toolchain-check ## Simulate the Onyx deploy with KEY (defa
 	gnokey maketx addpkg -pkgpath "$(PKGPATH)" -pkgdir "$(SUBMISSION)" \
 		-gas-fee 100000ugnot -gas-wanted 100000000 \
 		-chainid "$(ONYX_CHAIN)" -remote "$(ONYX_RPC)" -simulate=only -insecure-password-stdin "$(KEY)"
+
+mainnet-status: ## Print the gnoland-1 mainnet chain id, latest height and block time
+	status_json="$$(curl -fsS "$(patsubst %:443,%,$(MAINNET_RPC))/status")" && printf '%s\n' "$$status_json" | jq -e '.result | select(.node_info != null and .sync_info != null) | {network: .node_info.network, height: .sync_info.latest_block_height, time: .sync_info.latest_block_time, catching_up: .sync_info.catching_up}'
+
+mainnet-simulate-deploy: toolchain-check ## Simulate the mainnet deploy with KEY (default stoptag-admin); broadcasts nothing
+	gnokey maketx addpkg -pkgpath "$(PKGPATH)" -pkgdir "$(SUBMISSION)" \
+		-gas-fee 100000ugnot -gas-wanted 100000000 \
+		-chainid "$(MAINNET_CHAIN)" -remote "$(MAINNET_RPC)" -simulate=only -insecure-password-stdin "$(KEY)"

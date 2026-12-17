@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>StopTag // On-Chain Hardware Lockout Desk</title>
-  <meta name="description" content="Read-only live QR lockout tag printer and custody desk for StopTag on Gno.land onyx-1 testnet: fault holds block reissue until a distinct inspector clears the exact repair revision.">
+  <meta name="description" content="Read-only live QR lockout tag printer and custody desk for StopTag on Gno.land mainnet (gnoland-1): fault holds block reissue until a distinct inspector clears the exact repair revision.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800;900&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/app.css?v=5">
+  <link rel="stylesheet" href="/app.css?v=6">
 </head>
 <body id="top">
   <header class="topbar no-print">
     <div class="container topbar-inner">
       <a href="#top" class="brand" aria-label="StopTag home">
         <img src="/favicon.svg" alt="" class="brand-icon" width="24" height="24">
-        <span class="brand-title">STOPTAG <span class="brand-sep">//</span> <span class="brand-net">ONYX-1</span></span>
+        <span class="brand-title">STOPTAG <span class="brand-sep">//</span> <span class="brand-net">GNOLAND-1</span></span>
       </a>
 
       <nav class="top-nav" aria-label="Primary sections">
@@ -25,20 +25,20 @@
         <a href="#guard" class="top-link">GUARD</a>
         <a href="#roles" class="top-link">ROLES</a>
         <a href="https://github.com/sieralabs/stoptag" class="top-link top-ext" target="_blank" rel="noopener noreferrer">GITHUB ↗</a>
-        <a id="gnowebRealmLink" href="https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp" class="top-link top-ext" target="_blank" rel="noopener noreferrer">GNOWEB ↗</a>
+        <a id="gnowebRealmLink" href="https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp" class="top-link top-ext" target="_blank" rel="noopener noreferrer">GNOWEB ↗</a>
       </nav>
 
       <div class="topbar-right">
-        <div class="chain-pill" id="chainBadge" title="Live Onyx testnet block height">
+        <div class="chain-pill" id="chainBadge" title="Live Gno.land mainnet block height">
           <span class="pulse-dot" id="chainDot"></span>
-          <span id="chainText">onyx-1 · Block --</span>
+          <span id="chainText">gnoland-1 · Block --</span>
         </div>
-        <button type="button" class="sync-btn" id="refreshBtn" title="Sync live Onyx RPC">Sync</button>
+        <button type="button" class="sync-btn" id="refreshBtn" title="Sync live Gno.land RPC">Sync</button>
       </div>
     </div>
   </header>
 
-  <div class="marquee-strip no-print" tabindex="0" aria-label="Live Onyx asset status ticker">
+  <div class="marquee-strip no-print" tabindex="0" aria-label="Live mainnet asset status ticker">
     <div class="marquee-track" id="marqueeTrack"></div>
   </div>
 
@@ -49,7 +49,7 @@
       <div class="hero-split">
         <div class="hero-left">
           <div class="hero-chip-row">
-            <span class="dashed-chip">ONCHAIN · ONYX-1 · LIVE RPC</span>
+            <span class="dashed-chip">MAINNET · GNOLAND-1 · LIVE RPC</span>
             <span class="hero-sync-meta">
               <span>Block <time id="heroBlockTime">--</time></span>
               <span aria-hidden="true">·</span>
@@ -203,7 +203,7 @@
               </div>
             </dl>
 
-            <div class="tag-verdict-bar" id="qrTagVerdictBar">AWAITING ONYX SNAPSHOT</div>
+            <div class="tag-verdict-bar" id="qrTagVerdictBar">AWAITING MAINNET SNAPSHOT</div>
 
             <div class="tag-qr-wrap">
               <div class="qr-frame">
@@ -244,7 +244,7 @@
                 </g>
                 </svg>
               </div>
-              <div class="tag-proof-caption">Data by Gno.land Onyx RPC · Read-only proof</div>
+              <div class="tag-proof-caption">Data by Gno.land Mainnet RPC · Read-only proof</div>
             </div>
           </article>
         </div>
@@ -351,11 +351,11 @@
       </div>
     </section>
 
-    <section class="section-block no-print" id="fleet" aria-label="Live Onyx fleet gallery">
+    <section class="section-block no-print" id="fleet" aria-label="Live mainnet fleet gallery">
       <div class="fleet-header-bar">
         <div>
-          <div class="section-eyebrow">02 / LIVE ONYX FLEET</div>
-          <h2 class="section-title">Live fleet on Onyx. <span class="serif-accent">Four states at once.</span></h2>
+          <div class="section-eyebrow">02 / LIVE MAINNET FLEET</div>
+          <h2 class="section-title">Live fleet on Mainnet. <span class="serif-accent">Four states at once.</span></h2>
         </div>
 
         <div class="fleet-controls">
@@ -451,7 +451,7 @@
         <section class="dark-card roles-card">
           <div class="panel-head-row">
             <div>
-              <div class="panel-eyebrow">LIVE ONYX-1 ROLE MAP</div>
+              <div class="panel-eyebrow">LIVE GNOLAND-1 ROLE MAP</div>
               <h3 class="panel-title">Authorized Realm Signers</h3>
             </div>
             <span class="count-pill">4 SIGNERS</span>
@@ -464,13 +464,13 @@
 
   <footer class="site-footer no-print">
     <div class="container footer-inner">
-      <span>STOPTAG · ON-CHAIN HARDWARE LOCKOUT DESK · GNO.LAND ONYX-1</span>
+      <span>STOPTAG · ON-CHAIN HARDWARE LOCKOUT DESK · GNO.LAND MAINNET</span>
       <span>READ-ONLY RPC MIRROR · ZERO PRIVATE KEYS IN BROWSER</span>
     </div>
   </footer>
 
   <div class="toast no-print" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="/app.js?v=3" defer></script>
+  <script src="/app.js?v=4" defer></script>
 </body>
 </html>

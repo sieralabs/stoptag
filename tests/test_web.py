@@ -416,11 +416,11 @@ class ParserTests(unittest.TestCase):
 class QrTests(unittest.TestCase):
     def test_qr_svg_roundtrip_decode_multiple_versions(self) -> None:
         urls = [
-            f"https://onyx.testnets.gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/AV-TRIPOD-01",
-            f"https://onyx.testnets.gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/MAX-LEN-ASSET-ID-24-CHAR",
+            f"https://gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/AV-TRIPOD-01",
+            f"https://gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/MAX-LEN-ASSET-ID-24-CHAR",
             "https://stoptag.sieralabs.com/?asset=DRILL-03",
-            "https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/EXTRA-LONG-VERSION-7-PLUS-CHECK-0123456789ABCDEF",
-            "https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/V10-L-CAPACITY-CHECK-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
+            "https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/EXTRA-LONG-VERSION-7-PLUS-CHECK-0123456789ABCDEF",
+            "https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/V10-L-CAPACITY-CHECK-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX",
         ]
         for url in urls:
             svg = render_qr_svg(url)
@@ -433,7 +433,7 @@ class QrTests(unittest.TestCase):
 
     def test_qr_svg_lru_cache(self) -> None:
         render_qr_svg.cache_clear()
-        url = f"https://onyx.testnets.gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/dji-mic-04"
+        url = f"https://gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/dji-mic-04"
         first = render_qr_svg(url)
         second = render_qr_svg(url)
         self.assertEqual(first, second)
@@ -467,7 +467,7 @@ def _make_mock_rpc_handler(state: _MockRpcState):
                         "jsonrpc": "2.0",
                         "id": "",
                         "result": {
-                            "node_info": {"network": "onyx-1"},
+                            "node_info": {"network": "gnoland-1"},
                             "sync_info": {
                                 "latest_block_height": "1921560",
                                 "latest_block_time": "2026-12-17T09:45:10Z",
@@ -576,8 +576,8 @@ class ServerIntegrationTests(unittest.TestCase):
         self.assertIn("text/html", headers.get("Content-Type", ""))
         self.assertIn(b"STOPTAG", body)
         for marker in (
-            b"/app.css?v=5",
-            b"/app.js?v=3",
+            b"/app.css?v=6",
+            b"/app.js?v=4",
             b'id="printableQrTag"',
             b'id="heroPrinterTag"',
             b'id="downloadPngBtn"',
@@ -588,11 +588,11 @@ class ServerIntegrationTests(unittest.TestCase):
         ):
             self.assertIn(marker, body)
 
-        status_css, headers_css, _ = self._get("/app.css?v=5")
+        status_css, headers_css, _ = self._get("/app.css?v=6")
         self.assertEqual(status_css, 200)
         self.assertIn("text/css", headers_css.get("Content-Type", ""))
 
-        status_js, headers_js, js_body = self._get("/app.js?v=3")
+        status_js, headers_js, js_body = self._get("/app.js?v=4")
         self.assertEqual(status_js, 200)
         self.assertIn("javascript", headers_js.get("Content-Type", ""))
         self.assertNotIn(b"innerHTML", js_body)
@@ -606,7 +606,7 @@ class ServerIntegrationTests(unittest.TestCase):
         self.assertEqual(st, 200)
         health = json.loads(raw)
         self.assertTrue(health["ok"])
-        self.assertEqual(health["network"], "onyx-1")
+        self.assertEqual(health["network"], "gnoland-1")
         self.assertEqual(health["height"], 1921560)
         self.assertEqual(health["assets_count"], 5)
         self.assertEqual(
@@ -644,7 +644,7 @@ class ServerIntegrationTests(unittest.TestCase):
         decoded = _decode_qr_matrix(_svg_to_matrix(svg_bytes.decode("utf-8")))
         self.assertEqual(
             decoded,
-            f"https://onyx.testnets.gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/DRILL-03",
+            f"https://gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/DRILL-03",
         )
 
         st_bad_qr, _, _ = self._get("/api/qr?id=-invalid")
@@ -685,9 +685,9 @@ class ServerIntegrationTests(unittest.TestCase):
 
 
     def test_rpc_malformed_shapes_and_bom(self) -> None:
-        from web.server import OnyxRpcClient, RpcUnavailableError
+        from web.server import GnoRpcClient, RpcUnavailableError
 
-        client = OnyxRpcClient("not-a-url")
+        client = GnoRpcClient("not-a-url")
         with self.assertRaises(RpcUnavailableError):
             client.fetch_status()
 
@@ -702,7 +702,7 @@ class ServerIntegrationTests(unittest.TestCase):
                     body = ("\ufeff" + json.dumps({
                         "jsonrpc": "2.0",
                         "result": {
-                            "node_info": {"network": "onyx-1"},
+                            "node_info": {"network": "gnoland-1"},
                             "sync_info": {"latest_block_height": "99", "latest_block_time": "2026-12-17T00:00:00Z"},
                         },
                     })).encode("utf-8")
@@ -721,7 +721,7 @@ class ServerIntegrationTests(unittest.TestCase):
         edge_t = threading.Thread(target=edge_srv.serve_forever, daemon=True)
         edge_t.start()
         try:
-            edge_client = OnyxRpcClient(f"http://127.0.0.1:{edge_srv.server_address[1]}")
+            edge_client = GnoRpcClient(f"http://127.0.0.1:{edge_srv.server_address[1]}")
             st = edge_client.fetch_status()
             self.assertEqual(st["height"], 99)
             with self.assertRaises(RpcUnavailableError):
@@ -774,7 +774,7 @@ class ServerIntegrationTests(unittest.TestCase):
                 if self.calls > 1:
                     time.sleep(0.35)
                 return {
-                    "network": "onyx-1",
+                    "network": "gnoland-1",
                     "height": 1922000 + self.calls,
                     "block_time": "2026-12-17T10:00:00Z",
                 }
@@ -817,7 +817,7 @@ class ServerIntegrationTests(unittest.TestCase):
             def fetch_status(self) -> dict[str, object]:
                 self.calls += 1
                 return {
-                    "network": "onyx-1",
+                    "network": "gnoland-1",
                     "height": 1923000 + self.calls,
                     "block_time": "2026-12-17T10:00:00Z",
                 }

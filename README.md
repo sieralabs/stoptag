@@ -9,7 +9,7 @@
 <p><strong>Fail-closed shared-equipment checkout desk on Gno.land — fault holds block reissue on-chain until a different authorized inspector clears that exact repair revision.</strong></p>
 
 <p>
-  <a href="https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp"><img src="https://img.shields.io/badge/Live_Realm-Onyx_Testnet_(onyx--1)-3b82f6?style=for-the-badge" alt="Live Realm on Onyx" /></a>
+  <a href="https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp"><img src="https://img.shields.io/badge/Live_Realm-Gno.land_Mainnet_(gnoland--1)-3b82f6?style=for-the-badge" alt="Live Realm on Gno.land Mainnet" /></a>
   <a href="https://stoptag.sieralabs.com"><img src="https://img.shields.io/badge/Live_QR_Desk-stoptag.sieralabs.com-10b981?style=for-the-badge" alt="Live QR Desk" /></a>
   <a href="https://dorahacks.io/hackathon/gnome-tavern/detail"><img src="https://img.shields.io/badge/Hackathon-Gnome_Tavern-f59e0b?style=for-the-badge" alt="Gnome Tavern" /></a>
 </p>
@@ -17,14 +17,14 @@
 <p>
   <a href="https://github.com/sieralabs/stoptag/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sieralabs/stoptag/ci.yml?branch=main&style=flat-square&label=CI" alt="CI" /></a>
   <a href="#verification--tests"><img src="https://img.shields.io/badge/Realm_Tests-12%2F12_Passing-10b981?style=flat-square" alt="Realm Tests 12/12 Passing" /></a>
-  <a href="#verification--tests"><img src="https://img.shields.io/badge/Web_Tests-9%2F9_Passing-10b981?style=flat-square" alt="Web Tests 9/9 Passing" /></a>
+  <a href="#verification--tests"><img src="https://img.shields.io/badge/Web_Tests-14%2F14_Passing-10b981?style=flat-square" alt="Web Tests 14/14 Passing" /></a>
   <a href="evidence/onyx-e2e-1796512602.json"><img src="https://img.shields.io/badge/Onyx_E2E-104%2F104_Passing-3b82f6?style=flat-square" alt="Onyx E2E 104/104 Passing" /></a>
   <a href="scripts/install-gno.sh"><img src="https://img.shields.io/badge/Gno-v1.8.1--rc.1-ef4444?style=flat-square" alt="Gno v1.8.1-rc.1" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow?style=flat-square" alt="License: MIT" /></a>
 </p>
 
 <p>
-  <a href="#live-onyx-multi-state-showcase">Live Onyx Showcase</a> ·
+  <a href="#live-mainnet-multi-state-showcase">Live Mainnet Showcase</a> ·
   <a href="#why-stoptag">Why StopTag</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#state-machine--enforced-invariants">State Machine</a> ·
@@ -37,32 +37,32 @@
 
 ---
 
-> *"Asset `sony-fx3-02` is `HELD` at revision `3` (block `1921528`, `fault_code=11`). Simulating `IssueAsset("sony-fx3-02", ..., 3)` against `onyx-1` aborts before state mutation with **`VM panic: asset is not available`** (`issueAssetCore` at `stoptag.gno:150`)."*
+> *"Asset `sony-fx3-02` is `HELD` at revision `3` on **Gno.land Mainnet (`gnoland-1`)** (block `2353081`, `fault_code=11`). Simulating `IssueAsset("sony-fx3-02", ..., 3)` against `gnoland-1` aborts before state mutation with **`VM panic: asset is not available`** (`issueAssetCore` at `stoptag.gno:150`)."*
 
 Built by **SIERA Labs** for the **Gnome Tavern** hackathon, **StopTag** binds physical equipment QR tags directly to an immutable-rule Gno.land realm and a zero-key live QR companion desk.
 
 | Verification & Live Metric | Verified Value | Scope & Source |
 | :--- | :--- | :--- |
-| **Canonical Live Realm** | `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp` | Live on `onyx-1` since height `1684085` ([gnoweb index](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp)) |
+| **Canonical Live Realm** | `gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp` | Live on **Mainnet (`gnoland-1`)** since block `2352085` (GPAS enabled, [gnoweb index](https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp)) |
 | **Live QR Desk & Telemetry** | [`stoptag.sieralabs.com`](https://stoptag.sieralabs.com) | Read-only stdlib Python companion (`/api/health`, `/api/desk`, `/api/qr`) |
-| **Live Multi-State Gear** | `4` equipment tags across `3` live lifecycle states | `2` `AVAILABLE`, `1` `HELD`, `1` `REPAIR_RECORDED` queried live on `onyx-1` |
+| **Live Multi-State Gear** | `4` equipment tags across `3` live lifecycle states | `2` `AVAILABLE`, `1` `HELD`, `1` `REPAIR_RECORDED` queried live on `gnoland-1` |
 | **Submission Realm Suite** | `12/12` scenarios **PASS** (`0` SKIP, `0.88s`) | `1.79M–12.76M` gas in [`realm/stoptag/stoptag_test.gno`](realm/stoptag/stoptag_test.gno) ([log](evidence/local-gno-test.log)) |
-| **Web Companion Suite** | `9/9` tests **PASS** | Parser, QR SVG roundtrip, RPC fallback & traversal in [`tests/test_web.py`](tests/test_web.py) |
-| **Live Onyx E2E Run** | `104/104` steps **PASS**, `10/10` assertions **PASS** | Full lifecycle & negative simulations in [`evidence/onyx-e2e-1796512602.json`](evidence/onyx-e2e-1796512602.json) |
+| **Web Companion Suite** | `14/14` tests **PASS** | Parser, QR SVG roundtrip, SSR bootstrap, SWR caching, RPC fallback & traversal in [`tests/test_web.py`](tests/test_web.py) |
+| **Live Mainnet & Pre-Mainnet E2E** | `17/17` mainnet txs + `2/2` guard sims + `104/104` Onyx E2E **PASS** | Seeded on `gnoland-1` (`#2353068–#2353092`); full 104-step Onyx E2E archive in [`evidence/onyx-e2e-1796512602.json`](evidence/onyx-e2e-1796512602.json) |
 | **Production Imports** | `0` external package imports | Gno stdlib only (`chain`, `chain/runtime`, `strconv`, `strings`, `time`; [`scripts/audit.sh`](scripts/audit.sh)) |
 
 ---
 
-## Live Onyx Multi-State Showcase
+## Live Mainnet Multi-State Showcase (`gnoland-1`)
 
 All four live assets below are queryable without a wallet on `gnoweb` and in the [Live QR Desk](https://stoptag.sieralabs.com):
 
 | Asset Tag | Live Status | Rev / Height | Codes & Signer Trail | Live Gno.land / Desk Links & Verified Guard Output |
 | :--- | :--- | :--- | :--- | :--- |
-| **`av-tripod-01`** | `AVAILABLE` | Rev `3` · `#1684146` | Normal issue → clean return (`fault_code=0`) | [gnoweb](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/av-tripod-01) · [QR Desk](https://stoptag.sieralabs.com/?asset=av-tripod-01) |
-| **`sony-fx3-02`** | `HELD` | Rev `3` · `#1921528` | `fault_code=11` returned by borrower (`r2Su4fpj...`) | [gnoweb](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/sony-fx3-02) · [QR Desk](https://stoptag.sieralabs.com/?asset=sony-fx3-02) · Simulated `IssueAsset` → `VM panic: asset is not available` |
-| **`rodecaster-03`** | `REPAIR_RECORDED` | Rev `4` · `#1921539` | `fault_code=24` → `repair_code=31` (`g1p7p9u0...jrw8f5`) | [gnoweb](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/rodecaster-03) · [QR Desk](https://stoptag.sieralabs.com/?asset=rodecaster-03) · `IssueAsset` → `VM panic: asset is not available`; Maintainer `ClearRepair` → `VM panic: unauthorized inspector` |
-| **`dji-mic-04`** | `AVAILABLE` | Rev `7` · `#1921550` | `fault=15` (rev 3) → `repair=35` (`g1p7p9u0...`) → cleared (`g15dy5zn...`, rev 5) → reissued & returned | [gnoweb](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/dji-mic-04) · [QR Desk](https://stoptag.sieralabs.com/?asset=dji-mic-04) |
+| **`av-tripod-01`** | `AVAILABLE` | Rev `3` · `#2353078` | Normal issue → clean return (`fault_code=0`) | [gnoweb](https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/av-tripod-01) · [QR Desk](https://stoptag.sieralabs.com/?asset=av-tripod-01) |
+| **`sony-fx3-02`** | `HELD` | Rev `3` · `#2353081` | `fault_code=11` returned by borrower (`g1pfjj5w...w7uqs`) | [gnoweb](https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/sony-fx3-02) · [QR Desk](https://stoptag.sieralabs.com/?asset=sony-fx3-02) · Simulated `IssueAsset` → `VM panic: asset is not available` |
+| **`rodecaster-03`** | `REPAIR_RECORDED` | Rev `4` · `#2353085` | `fault_code=24` → `repair_code=31` (`g1p7p9u0...jrw8f5`) | [gnoweb](https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/rodecaster-03) · [QR Desk](https://stoptag.sieralabs.com/?asset=rodecaster-03) · `IssueAsset` → `VM panic: asset is not available`; Maintainer `ClearRepair` → `VM panic: unauthorized inspector` |
+| **`dji-mic-04`** | `AVAILABLE` | Rev `7` · `#2353092` | `fault=15` (rev 3) → `repair=35` (`g1p7p9u0...`) → cleared (`g15dy5zn...`, rev 5) → reissued & returned | [gnoweb](https://gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp:asset/dji-mic-04) · [QR Desk](https://stoptag.sieralabs.com/?asset=dji-mic-04) |
 
 ---
 
@@ -80,8 +80,8 @@ All four live assets below are queryable without a wallet on `gnoweb` and in the
 <table>
   <tr>
     <td width="50%">
-      <a href="docs/screenshots/01-live-qr-desk.png"><img src="docs/screenshots/01-live-qr-desk.png" alt="StopTag Live QR Desk overview showing live onyx-1 block height, 4 status counters, and sony-fx3-02 HELD alert" /></a>
-      <br /><sub><strong>1. Live QR Desk &amp; Fault-Hold Inspector</strong> — Live <code>onyx-1</code> block height, 4 status counters, and <code>sony-fx3-02</code> blocked on-chain with <code>fault_code=11</code>.</sub>
+      <a href="docs/screenshots/01-live-qr-desk.png"><img src="docs/screenshots/01-live-qr-desk.png" alt="StopTag Live QR Desk overview showing live gnoland-1 block height, 4 status counters, and sony-fx3-02 HELD alert" /></a>
+      <br /><sub><strong>1. Live QR Desk &amp; Fault-Hold Inspector</strong> — Live <code>gnoland-1</code> block height, 4 status counters, and <code>sony-fx3-02</code> blocked on-chain with <code>fault_code=11</code>.</sub>
     </td>
     <td width="50%">
       <a href="docs/screenshots/02-cleared-audit-qr.png"><img src="docs/screenshots/02-cleared-audit-qr.png" alt="StopTag QR Tag and Independent Signer Audit for dji-mic-04" /></a>
@@ -91,7 +91,7 @@ All four live assets below are queryable without a wallet on `gnoweb` and in the
   <tr>
     <td width="50%">
       <a href="docs/screenshots/03-gnoweb-held-asset.png"><img src="docs/screenshots/03-gnoweb-held-asset.png" alt="Walletless gnoweb asset page showing sony-fx3-02 HELD at revision 3" /></a>
-      <br /><sub><strong>3. Walletless Gnoweb Asset Page (<code>HELD</code>)</strong> — Direct <code>onyx.testnets.gno.land</code> render of <code>sony-fx3-02</code> at revision <code>3</code> with fault code <code>11</code>.</sub>
+      <br /><sub><strong>3. Walletless Gnoweb Asset Page (<code>HELD</code>)</strong> — Direct <code>gno.land</code> mainnet render of <code>sony-fx3-02</code> at revision <code>3</code> with fault code <code>11</code>.</sub>
     </td>
     <td width="50%">
       <a href="docs/screenshots/04-gnoweb-desk-index.png"><img src="docs/screenshots/04-gnoweb-desk-index.png" alt="Walletless gnoweb desk index listing all 4 multi-state assets and role addresses" /></a>
@@ -122,7 +122,7 @@ stateDiagram-v2
 3. **Exact Repair Revision Pinning:** `ClearRepair` must pass `repairRevision == a.RepairRevision == a.Revision`; any new `ReportFault` clears pending repair state.
 4. **Optimistic Concurrency & Direct Caller:** Every lifecycle write checks `expectedRevision == a.Revision` (rejecting stale transactions) and enforces a direct user crossing call (`runtime.PreviousRealm().IsUser()`).
 
-| Role | Live `onyx-1` Address | Permitted Realm Calls |
+| Role | Live `gnoland-1` Address | Permitted Realm Calls |
 | :--- | :--- | :--- |
 | **Admin** | `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` | `Initialize` (once), `ConfigureRoles`, `RegisterAsset` (max `32` assets) |
 | **Desk** | `g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq` | `IssueAsset`, `PlaceHold`, `ReportFault` |
@@ -149,7 +149,8 @@ stoptag/
 <summary>Operational runbooks &amp; historical rehearsal deployments</summary>
 
 - **State Migration & Re-upload Runbook:** See [`docs/STATE-MIGRATION.md`](docs/STATE-MIGRATION.md) for the maintenance-window export (`scripts/export_state.py`), local `gnodev` dry-run restore (`scripts/restore_state.py --dry-run`), repairer-mismatch recovery, and client action invalidation rules.
-- **Historical Rehearsal Deployments on `onyx-1`** (immutable archive paths):
+- **Pre-Mainnet Rehearsal & Testnet Deployments on `onyx-1`** (immutable archive paths):
+  - Onyx canonical deployment (`height 1684085`): [`gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp`](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp)
   - Module rehearsal (`height 1652486`): [`gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag`](https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptag:asset/l296510308-s02)
   - Reviewed E2E demo (`height 1653196`): [`gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602`](https://onyx.testnets.gno.land/r/g145f7amr4ekzzc7d4wmncxscnaqpzf8usct8x77/stoptagdemo96512602:asset/l296512602-s02)
   - Framework scaffold (`height 1658005`): [`gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag`](https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptag)
@@ -179,13 +180,13 @@ make check
 
 ```sh
 STOPTAG_WEB_HOST=127.0.0.1 STOPTAG_WEB_PORT=3018 python3 -m web.server
-# Open http://127.0.0.1:3018/ (read-only; queries live onyx-1 RPC by default)
+# Open http://127.0.0.1:3018/ (read-only; queries live gnoland-1 mainnet RPC by default)
 ```
 
-### 3. Query & Simulate Live Onyx Guards (`gnokey`)
+### 3. Query & Simulate Live Mainnet Guards (`gnokey`)
 
 ```sh
-RPC=https://rpc.onyx.testnets.gno.land:443
+RPC=https://rpc.gno.land:443
 PKG=gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp
 
 # Walletless read-only queries (status + Markdown render)
@@ -196,7 +197,7 @@ gnokey query vm/qeval -data "$PKG.Render(\"asset/sony-fx3-02\")" -remote "$RPC"
 gnokey maketx call -pkgpath "$PKG" -func IssueAsset \
   -args sony-fx3-02 -args g1pfjj5w3jeafx2succp6zregq7mccs86e4w7uqs -args 3 \
   -gas-fee 35000ugnot -gas-wanted 35000000 -max-deposit 1500000ugnot \
-  -chainid onyx-1 -remote "$RPC" -simulate=only <desk-key>
+  -chainid gnoland-1 -remote "$RPC" -simulate=only <desk-key>
 # Expected error: VM panic: asset is not available
 ```
 
@@ -208,11 +209,11 @@ gnokey maketx call -pkgpath "$PKG" -func IssueAsset \
 # Realm formatting, lint, 12/12 submission tests, and stdlib-only import audit
 make check
 
-# Web companion suite (9/9 parser, QR SVG roundtrip, RPC fallback & server tests)
+# Web companion suite (14/14 parser, QR SVG roundtrip, SSR/SWR, RPC fallback & server tests)
 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 
-# Check live onyx-1 chain tip or simulate deploy against Makefile PKGPATH
-make onyx-status
+# Check live gnoland-1 mainnet tip or simulate deploy against Makefile PKGPATH
+make mainnet-status
 ```
 
 - **Submission Realm Tests (`12/12` PASS, `0` SKIP):** Covers normal issue/return, fault hold blocking reissue, repair-recorded blocking reissue, non-borrower return rejection, unauthorized repair/clearance rejection, same-signer clearance rejection, stale-revision rejection, second-fault invalidation, double-issue rejection, 32-asset cap / 8-row history bound, and walletless `Render` + direct-user enforcement.
@@ -221,5 +222,5 @@ make onyx-status
 ---
 
 <p align="center">
-  Built by <a href="https://github.com/sieralabs"><strong>SIERA Labs</strong></a> · Powered by <a href="https://gno.land"><strong>Gno.land</strong></a> (<code>onyx-1</code>) · Released under the <a href="LICENSE">MIT License</a>.
+  Built by <a href="https://github.com/sieralabs"><strong>SIERA Labs</strong></a> · Powered by <a href="https://gno.land"><strong>Gno.land</strong></a> (<code>gnoland-1</code>) · Released under the <a href="LICENSE">MIT License</a>.
 </p>

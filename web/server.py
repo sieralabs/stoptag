@@ -25,9 +25,9 @@ from web.parser import is_valid_asset_id, parse_asset_markdown, parse_index_mark
 from web.qr import render_qr_svg
 
 
-DEFAULT_RPC_URL = "https://rpc.onyx.testnets.gno.land"
+DEFAULT_RPC_URL = "https://rpc.gno.land"
 DEFAULT_PKG_PATH = "gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp"
-DEFAULT_GNOWEB_BASE = "https://onyx.testnets.gno.land"
+DEFAULT_GNOWEB_BASE = "https://gno.land"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_RPC_BODY_BYTES = 2 * 1024 * 1024
 MAX_INDEX_ASSETS = 64
@@ -45,7 +45,7 @@ _MIME_OVERRIDES = {
 
 
 class RpcUnavailableError(RuntimeError):
-    """Raised when the Onyx RPC cannot be reached and no cached snapshot exists."""
+    """Raised when the Gno RPC cannot be reached and no cached snapshot exists."""
 
 
 @dataclass(frozen=True)
@@ -125,7 +125,7 @@ def _serialize_bootstrap_json(payload: dict[str, Any]) -> str:
     )
 
 
-class OnyxRpcClient:
+class GnoRpcClient:
     """Minimal read-only client for Gno Tendermint/BFT JSON-RPC endpoints."""
 
     def __init__(self, rpc_url: str, timeout: float = 8.0) -> None:
@@ -201,12 +201,15 @@ class OnyxRpcClient:
             raise RpcUnavailableError(f"Invalid base64 render data: {exc}") from exc
 
 
+OnyxRpcClient = GnoRpcClient
+
+
 class DeskService:
     """Thread-safe 15s TTL-cached aggregator for live StopTag desk & asset views."""
 
-    def __init__(self, config: Config, client: OnyxRpcClient | None = None) -> None:
+    def __init__(self, config: Config, client: GnoRpcClient | None = None) -> None:
         self.config = config
-        self.client = client or OnyxRpcClient(config.rpc_url, timeout=config.rpc_timeout)
+        self.client = client or GnoRpcClient(config.rpc_url, timeout=config.rpc_timeout)
         self._lock = threading.Lock()
         self._refresh_lock = threading.Lock()
         self._snapshot: dict[str, Any] | None = None
