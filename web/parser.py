@@ -148,6 +148,16 @@ def parse_asset_markdown(
     if asset_id is not None and parsed_id != asset_id:
         return None
 
+    if cleared_revision is not None and repairer is None:
+        for h in history:
+            if h["revision"] == cleared_revision and h["transition"] == "repair-recorded":
+                repairer = h["actor"]
+                if h["repair_code"]:
+                    repair_code = h["repair_code"]
+                if repair_revision is None:
+                    repair_revision = cleared_revision
+                break
+
     distinct_clearance: bool | None = None
     if repairer and cleared_by:
         distinct_clearance = (

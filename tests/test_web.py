@@ -29,7 +29,7 @@ from web.qr import (
     encode_qr_matrix,
     render_qr_svg,
 )
-from web.server import Config, DeskService, create_server
+from web.server import Config, DeskService, _serialize_bootstrap_json, create_server
 
 
 ADMIN_ADDR = "g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq"
@@ -349,6 +349,42 @@ class ParserTests(unittest.TestCase):
         self.assertIsNone(rep["cleared_by"])
         self.assertIsNone(rep["distinct_clearance"])
 
+    def test_parse_dji_mic_historical_repairer_recovery(self) -> None:
+        dji_md = f"""# StopTag asset `dji-mic-04`
+
+- Status: **AVAILABLE**
+- Revision: `7`
+- Updated: `2026-12-17T09:43:32Z` at height `1921550`
+- Cleared repair revision: `4`
+- Clearance attested by: `{INSP_ADDR}`
+
+## Recent transitions
+
+| Revision | Transition | Actor | Height | Timestamp | Fault | Repair |
+|---:|---|---|---:|---|---:|---:|
+| 7 | returned | `{BORROWER_ADDR}` | 1921550 | 2026-12-17T09:43:32Z | 0 | 0 |
+| 6 | issued | `{DESK_ADDR}` | 1921549 | 2026-12-17T09:43:27Z | 0 | 0 |
+| 5 | repair-cleared | `{INSP_ADDR}` | 1921547 | 2026-12-17T09:43:20Z | 0 | 35 |
+| 4 | repair-recorded | `{MAINT_ADDR}` | 1921546 | 2026-12-17T09:43:16Z | 0 | 35 |
+| 3 | fault-returned | `{BORROWER_ADDR}` | 1921545 | 2026-12-17T09:43:13Z | 15 | 0 |
+| 2 | issued | `{DESK_ADDR}` | 1921543 | 2026-12-17T09:43:06Z | 0 | 0 |
+| 1 | registered | `{ADMIN_ADDR}` | 1921542 | 2026-12-17T09:43:03Z | 0 | 0 |
+"""
+        parsed = parse_asset_markdown(dji_md, asset_id="dji-mic-04")
+        assert parsed is not None
+        self.assertEqual(parsed["status"], "AVAILABLE")
+        self.assertEqual(parsed["repairer"], MAINT_ADDR)
+        self.assertEqual(parsed["repair_code"], 35)
+        self.assertEqual(parsed["repair_revision"], 4)
+        self.assertEqual(parsed["cleared_revision"], 4)
+        self.assertEqual(parsed["cleared_by"], INSP_ADDR)
+        self.assertTrue(parsed["distinct_clearance"])
+
+        same_signer_md = dji_md.replace(f"| 4 | repair-recorded | `{MAINT_ADDR}` |", f"| 4 | repair-recorded | `{INSP_ADDR}` |")
+        same_parsed = parse_asset_markdown(same_signer_md, asset_id="dji-mic-04")
+        assert same_parsed is not None
+        self.assertFalse(same_parsed["distinct_clearance"])
+
         cleared = parse_asset_markdown(SAMPLE_ASSETS_MD["SCOPE-05"])
         assert cleared is not None
         self.assertEqual(cleared["status"], "AVAILABLE")
@@ -392,6 +428,15 @@ class QrTests(unittest.TestCase):
             self.assertEqual(matrix, encode_qr_matrix(url))
             decoded = _decode_qr_matrix(matrix)
             self.assertEqual(decoded, url)
+
+    def test_qr_svg_lru_cache(self) -> None:
+        render_qr_svg.cache_clear()
+        url = f"https://onyx.testnets.gno.land/r/{ADMIN_ADDR}/stoptagapp:asset/dji-mic-04"
+        first = render_qr_svg(url)
+        second = render_qr_svg(url)
+        self.assertEqual(first, second)
+        info = render_qr_svg.cache_info()
+        self.assertGreaterEqual(info.hits, 1)
 
 
 class _MockRpcState:
@@ -523,11 +568,11 @@ class ServerIntegrationTests(unittest.TestCase):
         self.assertIn("text/html", headers.get("Content-Type", ""))
         self.assertIn(b"STOPTAG", body)
 
-        status_css, headers_css, _ = self._get("/app.css")
+        status_css, headers_css, _ = self._get("/app.css?v=2")
         self.assertEqual(status_css, 200)
         self.assertIn("text/css", headers_css.get("Content-Type", ""))
 
-        status_js, headers_js, _ = self._get("/app.js")
+        status_js, headers_js, _ = self._get("/app.js?v=2")
         self.assertEqual(status_js, 200)
         self.assertIn("javascript", headers_js.get("Content-Type", ""))
 
@@ -574,6 +619,7 @@ class ServerIntegrationTests(unittest.TestCase):
         st_qr, hdr_qr, svg_bytes = self._get("/api/qr?id=DRILL-03")
         self.assertEqual(st_qr, 200)
         self.assertEqual(hdr_qr.get("Content-Type"), "image/svg+xml")
+        self.assertEqual(hdr_qr.get("Cache-Control"), "public, max-age=3600")
         decoded = _decode_qr_matrix(_svg_to_matrix(svg_bytes.decode("utf-8")))
         self.assertEqual(
             decoded,
@@ -588,13 +634,21 @@ class ServerIntegrationTests(unittest.TestCase):
         st, _, _ = self._get("/api/desk")
         self.assertEqual(st, 200)
 
-        # Force cache expiry + RPC failure -> serves stale snapshot gracefully
+        # Force cache expiry + RPC failure -> serves stale snapshot immediately (non-blocking SWR)
         self.rpc_state.fail = True
         self.web_server.service._cached_at_mono = time.monotonic() - 100.0
         st_stale, _, raw_stale = self._get("/api/desk")
         self.assertEqual(st_stale, 200)
         stale_data = json.loads(raw_stale)
         self.assertTrue(stale_data["stale"])
+
+        # Async background refresh settles with rpc_error shortly after
+        deadline = time.monotonic() + 2.0
+        while "rpc_error" not in stale_data and time.monotonic() < deadline:
+            time.sleep(0.02)
+            st_stale, _, raw_stale = self._get("/api/desk")
+            self.assertEqual(st_stale, 200)
+            stale_data = json.loads(raw_stale)
         self.assertIn("rpc_error", stale_data)
 
         # Cold cache + RPC failure -> clean 503
@@ -652,6 +706,118 @@ class ServerIntegrationTests(unittest.TestCase):
         finally:
             edge_srv.shutdown()
             edge_srv.server_close()
+
+
+    def test_ssr_bootstrap_injection_and_escaping(self) -> None:
+        # Warm cache
+        st, _, _ = self._get("/api/desk")
+        self.assertEqual(st, 200)
+
+        # Inject XSS-dangerous characters into cached snapshot copy
+        with self.web_server.service._lock:
+            snap = dict(self.web_server.service._snapshot)
+            snap["pkg_path"] = "</script><script>alert(1)</script>&\u2028"
+            self.web_server.service._snapshot = snap
+
+        st_root, _, body_bytes = self._get("/")
+        self.assertEqual(st_root, 200)
+        html = body_bytes.decode("utf-8")
+        m = re.search(
+            r'<script id="stoptag-bootstrap" type="application/json">(.*?)</script>',
+            html,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(m)
+        assert m is not None
+        raw_embedded = m.group(1)
+        self.assertNotIn("</script>", raw_embedded)
+        self.assertIn("\\u003c/script\\u003e", raw_embedded)
+        self.assertIn("\\u0026", raw_embedded)
+        decoded = json.loads(raw_embedded)
+        self.assertEqual(decoded["pkg_path"], "</script><script>alert(1)</script>&\u2028")
+
+        safe_str = _serialize_bootstrap_json({"x": "<>&\u2028\u2029"})
+        self.assertNotIn("<", safe_str)
+        self.assertNotIn(">", safe_str)
+        self.assertNotIn("&", safe_str)
+
+    def test_background_prewarm_and_nonblocking_swr(self) -> None:
+        class SlowRpcClient:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def fetch_status(self) -> dict[str, object]:
+                self.calls += 1
+                if self.calls > 1:
+                    time.sleep(0.35)
+                return {
+                    "network": "onyx-1",
+                    "height": 1922000 + self.calls,
+                    "block_time": "2026-12-17T10:00:00Z",
+                }
+
+            def query_render(self, render_path: str) -> str:
+                if render_path.endswith(":"):
+                    return SAMPLE_INDEX_MD
+                aid = render_path.split(":asset/", 1)[1]
+                return SAMPLE_ASSETS_MD[aid]
+
+        slow_cfg = Config(host="127.0.0.1", port=0, pkg_path=PKG_PATH, cache_ttl=10.0, rpc_timeout=2.0)
+        svc = DeskService(slow_cfg, client=SlowRpcClient())  # type: ignore[arg-type]
+        svc.start_background_refresh()
+        try:
+            deadline = time.monotonic() + 2.0
+            while svc.peek_desk() is None and time.monotonic() < deadline:
+                time.sleep(0.01)
+            warm = svc.peek_desk()
+            self.assertIsNotNone(warm)
+
+            # Force expiry; subsequent get_desk/get_health MUST return from RAM in <50ms despite 350ms RPC
+            with svc._lock:
+                svc._cached_at_mono = time.monotonic() - 100.0
+            t0 = time.monotonic()
+            desk = svc.get_desk()
+            health = svc.get_health()
+            elapsed = time.monotonic() - t0
+            self.assertLess(elapsed, 0.05)
+            self.assertTrue(desk["stale"])
+            self.assertTrue(health["ok"])
+        finally:
+            svc.stop_background_refresh()
+            self.assertIsNone(svc._bg_thread)
+
+    def test_zero_ttl_disables_cache_and_background_loop(self) -> None:
+        class CountingRpcClient:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def fetch_status(self) -> dict[str, object]:
+                self.calls += 1
+                return {
+                    "network": "onyx-1",
+                    "height": 1923000 + self.calls,
+                    "block_time": "2026-12-17T10:00:00Z",
+                }
+
+            def query_render(self, render_path: str) -> str:
+                if render_path.endswith(":"):
+                    return SAMPLE_INDEX_MD
+                aid = render_path.split(":asset/", 1)[1]
+                return SAMPLE_ASSETS_MD[aid]
+
+        client = CountingRpcClient()
+        zero_cfg = Config(host="127.0.0.1", port=0, pkg_path=PKG_PATH, cache_ttl=0.0, rpc_timeout=2.0)
+        svc = DeskService(zero_cfg, client=client)  # type: ignore[arg-type]
+        svc.start_background_refresh()
+        self.assertIsNone(svc._bg_thread)
+        self.assertEqual(client.calls, 0)
+        self.assertIsNone(svc.peek_desk())
+
+        d1 = svc.get_desk()
+        d2 = svc.get_desk()
+        self.assertEqual(d1["height"], 1923001)
+        self.assertEqual(d2["height"], 1923002)
+        self.assertEqual(client.calls, 2)
 
 
 if __name__ == "__main__":

@@ -18,7 +18,7 @@ import threading
 import time
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse, urlsplit
 from urllib.request import Request, urlopen
 
 from web.parser import is_valid_asset_id, parse_asset_markdown, parse_index_markdown
@@ -60,13 +60,27 @@ class Config:
 
     @classmethod
     def from_env(cls) -> Config:
-        raw_port = int(os.environ.get("STOPTAG_WEB_PORT", "3018"))
+        raw_port_str = os.environ.get("STOPTAG_WEB_PORT", "3018")
+        try:
+            raw_port = int(raw_port_str)
+        except ValueError as exc:
+            raise ValueError(f"Invalid STOPTAG_WEB_PORT: {raw_port_str!r}") from exc
         if not (0 <= raw_port <= 65535):
             raise ValueError(f"STOPTAG_WEB_PORT out of range: {raw_port}")
-        cache_ttl = float(os.environ.get("STOPTAG_CACHE_TTL", "15"))
+
+        raw_ttl_str = os.environ.get("STOPTAG_CACHE_TTL", "15")
+        try:
+            cache_ttl = float(raw_ttl_str)
+        except ValueError as exc:
+            raise ValueError(f"Invalid STOPTAG_CACHE_TTL: {raw_ttl_str!r}") from exc
         if not math.isfinite(cache_ttl) or cache_ttl < 0:
             raise ValueError(f"Invalid STOPTAG_CACHE_TTL: {cache_ttl}")
-        rpc_timeout = float(os.environ.get("STOPTAG_RPC_TIMEOUT", "8"))
+
+        raw_timeout_str = os.environ.get("STOPTAG_RPC_TIMEOUT", "8")
+        try:
+            rpc_timeout = float(raw_timeout_str)
+        except ValueError as exc:
+            raise ValueError(f"Invalid STOPTAG_RPC_TIMEOUT: {raw_timeout_str!r}") from exc
         if not math.isfinite(rpc_timeout) or rpc_timeout <= 0 or rpc_timeout > 120:
             raise ValueError(f"Invalid STOPTAG_RPC_TIMEOUT: {rpc_timeout}")
         return cls(
@@ -99,6 +113,18 @@ def _require_dict(value: Any, label: str) -> dict[str, Any]:
     return value
 
 
+def _serialize_bootstrap_json(payload: dict[str, Any]) -> str:
+    """Serialize JSON safely for inline <script type="application/json"> embedding."""
+    raw = json.dumps(payload, separators=(",", ":"))
+    return (
+        raw.replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
 class OnyxRpcClient:
     """Minimal read-only client for Gno Tendermint/BFT JSON-RPC endpoints."""
 
@@ -107,7 +133,10 @@ class OnyxRpcClient:
         self.timeout = timeout
 
     def _get_json(self, url: str) -> dict[str, Any]:
-        parsed = urlparse(url)
+        try:
+            parsed = urlparse(url)
+        except ValueError as exc:
+            raise RpcUnavailableError("Invalid RPC URL") from exc
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise RpcUnavailableError("Invalid RPC URL")
         try:
@@ -124,7 +153,7 @@ class OnyxRpcClient:
             raise RpcUnavailableError("RPC response exceeded size limit")
         try:
             data = json.loads(raw.decode("utf-8-sig"))
-        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
             raise RpcUnavailableError(f"Invalid RPC JSON response: {exc}") from exc
         if not isinstance(data, dict):
             raise RpcUnavailableError("Unexpected RPC payload shape")
@@ -184,6 +213,9 @@ class DeskService:
         self._cached_at_mono: float = 0.0
         self._last_error: str | None = None
         self._last_error_mono: float = 0.0
+        self._bg_stop = threading.Event()
+        self._bg_thread: threading.Thread | None = None
+        self._refresh_in_flight = False
 
     def _fetch_asset_detail(self, asset_id: str) -> dict[str, Any] | None:
         asset_md = self.client.query_render(f"{self.config.pkg_path}:asset/{asset_id}")
@@ -236,32 +268,164 @@ class DeskService:
             "cached_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
 
-    def get_desk(self) -> dict[str, Any]:
+    def _do_refresh(self) -> dict[str, Any]:
+        with self._refresh_lock:
+            try:
+                fresh = self._fetch_live_snapshot()
+            except RpcUnavailableError as exc:
+                with self._lock:
+                    self._last_error = str(exc)
+                    self._last_error_mono = time.monotonic()
+                raise
+            with self._lock:
+                self._snapshot = fresh
+                self._cached_at_mono = time.monotonic()
+                self._last_error = None
+                self._last_error_mono = 0.0
+                return fresh
+
+    def _trigger_async_refresh(self) -> None:
+        with self._lock:
+            if self._refresh_in_flight:
+                return
+            self._refresh_in_flight = True
+
+        def _runner() -> None:
+            try:
+                self._do_refresh()
+            except RpcUnavailableError:
+                pass
+            except Exception:
+                pass
+            finally:
+                with self._lock:
+                    self._refresh_in_flight = False
+
+        try:
+            threading.Thread(
+                target=_runner,
+                name="stoptag-async-refresh",
+                daemon=True,
+            ).start()
+        except BaseException:
+            with self._lock:
+                self._refresh_in_flight = False
+            raise
+
+    def _background_loop(self) -> None:
+        while not self._bg_stop.is_set():
+            with self._lock:
+                already_inflight = self._refresh_in_flight
+                if not already_inflight:
+                    self._refresh_in_flight = True
+            if not already_inflight:
+                try:
+                    self._do_refresh()
+                except RpcUnavailableError:
+                    pass
+                except Exception:
+                    pass
+                finally:
+                    with self._lock:
+                        self._refresh_in_flight = False
+            interval = max(0.05, float(self.config.cache_ttl))
+            self._bg_stop.wait(interval)
+
+    def start_background_refresh(self) -> None:
+        """Start daemon thread that pre-warms immediately and refreshes every TTL."""
+        if self.config.cache_ttl <= 0:
+            return
+        with self._lock:
+            if self._bg_thread is not None and self._bg_thread.is_alive():
+                return
+            self._bg_stop.clear()
+            self._bg_thread = threading.Thread(
+                target=self._background_loop,
+                name="stoptag-bg-refresh",
+                daemon=True,
+            )
+            self._bg_thread.start()
+
+    def stop_background_refresh(self, timeout: float = 2.0) -> None:
+        """Signal the background refresh loop to stop and join briefly."""
+        self._bg_stop.set()
+        with self._lock:
+            thread = self._bg_thread
+            self._bg_thread = None
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=timeout)
+
+    def peek_desk(self) -> dict[str, Any] | None:
+        """Return cached desk snapshot immediately from RAM without blocking on RPC."""
+        if self.config.cache_ttl <= 0:
+            return None
         now = time.monotonic()
         with self._lock:
-            if (
-                self._snapshot is not None
-                and (now - self._cached_at_mono) < self.config.cache_ttl
-            ):
-                return {**self._snapshot, "stale": False}
-            backoff = min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
-            if self._last_error is not None and backoff > 0 and (now - self._last_error_mono) < backoff:
-                if self._snapshot is not None:
-                    return {**self._snapshot, "stale": True, "rpc_error": self._last_error}
-                raise RpcUnavailableError(self._last_error)
+            if self._snapshot is None:
+                return None
+            is_stale = (now - self._cached_at_mono) >= self.config.cache_ttl
+            payload: dict[str, Any] = {**self._snapshot, "stale": is_stale}
+            if is_stale and self._last_error is not None:
+                payload["rpc_error"] = self._last_error
+            return payload
+
+    def get_desk(self) -> dict[str, Any]:
+        if self.config.cache_ttl <= 0:
+            try:
+                fresh = self._do_refresh()
+                return {**fresh, "stale": False}
+            except RpcUnavailableError as exc:
+                with self._lock:
+                    if self._snapshot is not None:
+                        return {**self._snapshot, "stale": True, "rpc_error": str(exc)}
+                raise
+        now = time.monotonic()
+        with self._lock:
+            if self._snapshot is not None:
+                if (now - self._cached_at_mono) < self.config.cache_ttl:
+                    return {**self._snapshot, "stale": False}
+                backoff = min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
+                in_backoff = (
+                    self._last_error is not None
+                    and backoff > 0
+                    and (now - self._last_error_mono) < backoff
+                )
+                payload: dict[str, Any] = {**self._snapshot, "stale": True}
+                if self._last_error is not None:
+                    payload["rpc_error"] = self._last_error
+                should_refresh = not in_backoff
+            else:
+                backoff = min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
+                if (
+                    self._last_error is not None
+                    and backoff > 0
+                    and (now - self._last_error_mono) < backoff
+                ):
+                    raise RpcUnavailableError(self._last_error)
+                payload = {}
+                should_refresh = True
+
+        if payload:
+            if should_refresh:
+                self._trigger_async_refresh()
+            return payload
 
         with self._refresh_lock:
             now = time.monotonic()
             with self._lock:
-                if (
-                    self._snapshot is not None
-                    and (now - self._cached_at_mono) < self.config.cache_ttl
-                ):
-                    return {**self._snapshot, "stale": False}
+                if self._snapshot is not None:
+                    if (now - self._cached_at_mono) < self.config.cache_ttl:
+                        return {**self._snapshot, "stale": False}
+                    res: dict[str, Any] = {**self._snapshot, "stale": True}
+                    if self._last_error is not None:
+                        res["rpc_error"] = self._last_error
+                    return res
                 backoff = min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
-                if self._last_error is not None and backoff > 0 and (now - self._last_error_mono) < backoff:
-                    if self._snapshot is not None:
-                        return {**self._snapshot, "stale": True, "rpc_error": self._last_error}
+                if (
+                    self._last_error is not None
+                    and backoff > 0
+                    and (now - self._last_error_mono) < backoff
+                ):
                     raise RpcUnavailableError(self._last_error)
 
             try:
@@ -271,11 +435,12 @@ class DeskService:
                     self._last_error = str(exc)
                     self._last_error_mono = time.monotonic()
                     if self._snapshot is not None:
-                        return {
+                        res = {
                             **self._snapshot,
                             "stale": True,
                             "rpc_error": str(exc),
                         }
+                        return res
                 raise
 
             with self._lock:
@@ -326,6 +491,7 @@ class DeskService:
 class StopTagHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
+    request_queue_size = 64
 
     def __init__(
         self,
@@ -335,11 +501,33 @@ class StopTagHTTPServer(ThreadingHTTPServer):
     ) -> None:
         self.service = service
         self.static_dir = static_dir.resolve()
+        self._conn_sem = threading.BoundedSemaphore(64)
         super().__init__(server_address, StopTagRequestHandler)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._conn_sem.release()
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        if not self._conn_sem.acquire(timeout=1.0):
+            self.close_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._conn_sem.release()
+            raise
+
+    def server_close(self) -> None:
+        self.service.stop_background_refresh()
+        super().server_close()
 
 
 class StopTagRequestHandler(BaseHTTPRequestHandler):
     server: StopTagHTTPServer
+    timeout = 10
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         return
@@ -386,7 +574,7 @@ class StopTagRequestHandler(BaseHTTPRequestHandler):
 
     def _handle_request(self, send_body: bool) -> None:
         try:
-            parsed = urlparse(self.path)
+            parsed = urlsplit(self.path)
         except ValueError:
             self._send_json(
                 HTTPStatus.BAD_REQUEST,
@@ -473,7 +661,7 @@ class StopTagRequestHandler(BaseHTTPRequestHandler):
                 HTTPStatus.OK,
                 svg,
                 "image/svg+xml",
-                cache_control="public, max-age=300",
+                cache_control="public, max-age=3600",
                 send_body=send_body,
             )
             return
@@ -521,6 +709,21 @@ class StopTagRequestHandler(BaseHTTPRequestHandler):
         except OSError:
             self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"}, send_body=send_body)
             return
+
+        if candidate == (static_root / "index.html").resolve():
+            snapshot = self.server.service.peek_desk()
+            if snapshot is not None:
+                if snapshot.get("stale"):
+                    self.server.service._trigger_async_refresh()
+                safe_json = _serialize_bootstrap_json(snapshot)
+                tag = f'<script id="stoptag-bootstrap" type="application/json">{safe_json}</script>'
+                html_text = data.decode("utf-8")
+                if "</body>" in html_text:
+                    html_text = html_text.replace("</body>", f"  {tag}\n</body>", 1)
+                else:
+                    html_text = f"{html_text}\n{tag}"
+                data = html_text.encode("utf-8")
+
         self._send_bytes(
             HTTPStatus.OK,
             data,
@@ -542,6 +745,7 @@ def create_server(
 def main() -> None:
     cfg = Config.from_env()
     server = create_server(cfg)
+    server.service.start_background_refresh()
     print(
         f"StopTag Live QR Desk listening on http://{cfg.host}:{cfg.port} "
         f"(rpc={cfg.rpc_url}, pkg={cfg.pkg_path})",

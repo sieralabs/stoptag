@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 
 # GF(256) with primitive polynomial 0x11D (x^8 + x^4 + x^3 + x^2 + 1)
@@ -411,6 +412,7 @@ def encode_qr_matrix(text: str) -> list[list[bool]]:
     return best_matrix
 
 
+@lru_cache(maxsize=128)
 def render_qr_svg(text: str, quiet_zone: int = 4) -> str:
     """Render a crisp, scannable QR code SVG for the given text."""
     matrix = encode_qr_matrix(text)
