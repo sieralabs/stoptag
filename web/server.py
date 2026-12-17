@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from http import HTTPStatus
@@ -28,6 +29,8 @@ DEFAULT_PKG_PATH = "gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptaga
 DEFAULT_GNOWEB_BASE = "https://onyx.testnets.gno.land"
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 MAX_RPC_BODY_BYTES = 2 * 1024 * 1024
+MAX_INDEX_ASSETS = 64
+STALE_RETRY_BACKOFF_SECONDS = 5.0
 
 _MIME_OVERRIDES = {
     ".html": "text/html; charset=utf-8",
@@ -150,7 +153,7 @@ class OnyxRpcClient:
         if not isinstance(b64_data, str) or not b64_data:
             raise RpcUnavailableError("Missing ABCI render data")
         try:
-            return base64.b64decode(b64_data).decode("utf-8-sig")
+            return base64.b64decode(b64_data, validate=True).decode("utf-8-sig")
         except (ValueError, UnicodeDecodeError) as exc:
             raise RpcUnavailableError(f"Invalid base64 render data: {exc}") from exc
 
@@ -162,29 +165,42 @@ class DeskService:
         self.config = config
         self.client = client or OnyxRpcClient(config.rpc_url, timeout=config.rpc_timeout)
         self._lock = threading.Lock()
+        self._refresh_lock = threading.Lock()
         self._snapshot: dict[str, Any] | None = None
         self._cached_at_mono: float = 0.0
+        self._last_error: str | None = None
+        self._last_error_mono: float = 0.0
+
+    def _fetch_asset_detail(self, asset_id: str) -> dict[str, Any] | None:
+        asset_md = self.client.query_render(f"{self.config.pkg_path}:asset/{asset_id}")
+        detail = parse_asset_markdown(asset_md, asset_id=asset_id)
+        if detail is None:
+            return None
+        detail["gnoweb_url"] = build_gnoweb_url(
+            self.config.gnoweb_base,
+            self.config.pkg_path,
+            f":asset/{asset_id}",
+        )
+        return detail
 
     def _fetch_live_snapshot(self) -> dict[str, Any]:
         status = self.client.fetch_status()
         index_md = self.client.query_render(f"{self.config.pkg_path}:")
         parsed_index = parse_index_markdown(index_md)
 
+        asset_ids = [
+            entry["id"]
+            for entry in parsed_index["assets"]
+            if is_valid_asset_id(entry["id"])
+        ][:MAX_INDEX_ASSETS]
+
         assets: list[dict[str, Any]] = []
-        for entry in parsed_index["assets"]:
-            asset_id = entry["id"]
-            if not is_valid_asset_id(asset_id):
-                continue
-            asset_md = self.client.query_render(f"{self.config.pkg_path}:asset/{asset_id}")
-            detail = parse_asset_markdown(asset_md, asset_id=asset_id)
-            if detail is None:
-                continue
-            detail["gnoweb_url"] = build_gnoweb_url(
-                self.config.gnoweb_base,
-                self.config.pkg_path,
-                f":asset/{asset_id}",
-            )
-            assets.append(detail)
+        if asset_ids:
+            workers = min(4, len(asset_ids))
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                for detail in pool.map(self._fetch_asset_detail, asset_ids):
+                    if detail is not None:
+                        assets.append(detail)
 
         summary = {
             "total": len(assets),
@@ -207,28 +223,55 @@ class DeskService:
         }
 
     def get_desk(self) -> dict[str, Any]:
+        now = time.monotonic()
         with self._lock:
-            now = time.monotonic()
             if (
                 self._snapshot is not None
                 and (now - self._cached_at_mono) < self.config.cache_ttl
             ):
                 return {**self._snapshot, "stale": False}
+            if (
+                self._snapshot is not None
+                and self._last_error is not None
+                and (now - self._last_error_mono) < min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
+            ):
+                return {**self._snapshot, "stale": True, "rpc_error": self._last_error}
+
+        with self._refresh_lock:
+            now = time.monotonic()
+            with self._lock:
+                if (
+                    self._snapshot is not None
+                    and (now - self._cached_at_mono) < self.config.cache_ttl
+                ):
+                    return {**self._snapshot, "stale": False}
+                if (
+                    self._snapshot is not None
+                    and self._last_error is not None
+                    and (now - self._last_error_mono) < min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
+                ):
+                    return {**self._snapshot, "stale": True, "rpc_error": self._last_error}
 
             try:
                 fresh = self._fetch_live_snapshot()
             except RpcUnavailableError as exc:
-                if self._snapshot is not None:
-                    return {
-                        **self._snapshot,
-                        "stale": True,
-                        "rpc_error": str(exc),
-                    }
+                with self._lock:
+                    self._last_error = str(exc)
+                    self._last_error_mono = time.monotonic()
+                    if self._snapshot is not None:
+                        return {
+                            **self._snapshot,
+                            "stale": True,
+                            "rpc_error": str(exc),
+                        }
                 raise
 
-            self._snapshot = fresh
-            self._cached_at_mono = time.monotonic()
-            return {**fresh, "stale": False}
+            with self._lock:
+                self._snapshot = fresh
+                self._cached_at_mono = time.monotonic()
+                self._last_error = None
+                self._last_error_mono = 0.0
+                return {**fresh, "stale": False}
 
     def get_health(self) -> dict[str, Any]:
         desk = self.get_desk()

@@ -106,9 +106,7 @@
         btn.textContent = defaultLabel;
       }, 1400);
     };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(onCopied).catch(() => {});
-    } else {
+    const legacyCopy = () => {
       const ta = document.createElement("textarea");
       ta.value = text;
       ta.style.position = "fixed";
@@ -123,6 +121,11 @@
         // Ignore copy fallback failures
       }
       document.body.removeChild(ta);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(onCopied).catch(legacyCopy);
+    } else {
+      legacyCopy();
     }
   }
 
@@ -301,7 +304,7 @@
     const assetArg = shellQuote(asset.id);
     const revArg = Number.isInteger(asset.revision) ? String(asset.revision) : shellQuote(asset.revision);
     const rawMaintainer = desk.roles && desk.roles.maintainer;
-    const borrowerArg = rawMaintainer ? shellQuote(rawMaintainer) : "<borrower-address>";
+    const borrowerArg = shellQuote(rawMaintainer || "<borrower-address>");
     return [
       `gnokey maketx call -pkgpath ${pkgPath} \\`,
       `  -func IssueAsset -args ${assetArg} -args ${borrowerArg} -args ${revArg} \\`,
@@ -376,10 +379,15 @@
       els.signerMaintainerNote.textContent = `Attested repair rev ${asset.repair_revision ?? "--"}`;
       els.signerInspectorNote.textContent = "Authorized inspector must differ from repairer";
     } else if (asset.distinct_clearance === false) {
+      const sameSigner = asset.repairer && asset.cleared_by && asset.repairer === asset.cleared_by;
       els.sepBadge.className = "sep-badge";
-      els.sepBadge.textContent = "SAME-SIGNER WARNING";
-      els.signerMaintainerNote.textContent = "Repairer matches clearer";
-      els.signerInspectorNote.textContent = "Clearer matches repairer";
+      els.sepBadge.textContent = sameSigner ? "SAME-SIGNER WARNING" : "REVISION MISMATCH";
+      els.signerMaintainerNote.textContent = sameSigner
+        ? "Repairer matches clearer"
+        : `Attested repair rev ${asset.repair_revision ?? "--"}`;
+      els.signerInspectorNote.textContent = sameSigner
+        ? "Clearer matches repairer"
+        : `Cleared rev ${asset.cleared_revision ?? "--"} differs`;
     } else {
       els.sepBadge.className = "sep-badge";
       els.sepBadge.textContent = "ROLE SEPARATION ACTIVE";
@@ -429,6 +437,11 @@
   }
 
   function renderRoles(desk) {
+    const rolesKey = JSON.stringify(desk.roles || {});
+    if (els.roleGrid.dataset.rolesKey === rolesKey) {
+      return;
+    }
+    els.roleGrid.dataset.rolesKey = rolesKey;
     clearEl(els.roleGrid);
     const roles = desk.roles || {};
     const ordered = [
@@ -468,7 +481,14 @@
     if (state.loading) return;
     state.loading = true;
     try {
-      const resp = await fetch("/api/desk", { cache: "no-store" });
+      const controller = new AbortController();
+      const timerId = window.setTimeout(() => controller.abort(), 10000);
+      let resp;
+      try {
+        resp = await fetch("/api/desk", { cache: "no-store", signal: controller.signal });
+      } finally {
+        window.clearTimeout(timerId);
+      }
       if (!resp.ok) {
         throw new Error(`HTTP ${resp.status}`);
       }
