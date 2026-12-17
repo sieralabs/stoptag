@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>StopTag // Live QR Equipment Desk</title>
+  <meta name="description" content="Read-only live QR equipment desk for StopTag on Gno.land onyx-1 testnet: fault holds block reissue until a distinct inspector clears the exact repair revision.">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <img src="/favicon.svg" alt="" class="brand-icon" width="32" height="32">
+        <div>
+          <div class="brand-title">STOPTAG <span class="brand-sub">// LIVE QR DESK</span></div>
+          <div class="brand-caption">Fault-gated equipment checkout on Gno.land</div>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="chain-pill" id="chainBadge" title="Live Onyx testnet height">
+          <span class="pulse-dot" id="chainDot"></span>
+          <span id="chainText">Connecting to onyx-1...</span>
+        </div>
+        <a id="gnowebRealmLink" class="nav-btn" href="https://onyx.testnets.gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp" target="_blank" rel="noopener noreferrer">Official gnoweb ↗</a>
+        <a class="nav-btn" href="https://github.com/sieralabs/stoptag" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <section class="hero-card">
+      <div class="hero-copy">
+        <div class="eyebrow">READ-ONLY CHAIN TELEMETRY · ZERO KEYS · 15S CACHE</div>
+        <h1>Shared Hardware Desk &amp; Fault-Hold Inspector</h1>
+        <p>
+          Every tag below queries live state directly from
+          <code id="pkgPathInline">gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp</code>
+          on Onyx testnet. A fault hold blocks reissue on-chain until a different authorized inspector clears the exact repair revision.
+        </p>
+      </div>
+      <div class="hero-meta">
+        <div class="meta-row">
+          <span class="meta-label">Last block</span>
+          <span class="meta-val" id="heroBlockTime">--</span>
+        </div>
+        <div class="meta-row">
+          <span class="meta-label">Synced at</span>
+          <span class="meta-val" id="heroCachedAt">--</span>
+        </div>
+        <button type="button" class="refresh-btn" id="refreshBtn">Refresh Chain State</button>
+      </div>
+    </section>
+
+    <div class="rpc-banner hidden" id="rpcBanner" role="status"></div>
+
+    <section class="summary-grid" aria-label="Equipment status summary">
+      <article class="stat-card">
+        <div class="stat-label">Total Gear</div>
+        <div class="stat-value" id="statTotal">--</div>
+        <div class="stat-foot" id="statCheckedOutNote">Checked out: --</div>
+      </article>
+      <article class="stat-card stat-available">
+        <div class="stat-label">Available</div>
+        <div class="stat-value" id="statAvailable">--</div>
+        <div class="stat-foot">Ready for desk issue</div>
+      </article>
+      <article class="stat-card stat-held">
+        <div class="stat-label">Blocked (HELD)</div>
+        <div class="stat-value" id="statHeld">--</div>
+        <div class="stat-foot">Reissue panics on-chain</div>
+      </article>
+      <article class="stat-card stat-repair">
+        <div class="stat-label">Pending Clearance (REPAIR_RECORDED)</div>
+        <div class="stat-value" id="statRepair">--</div>
+        <div class="stat-foot">Awaiting distinct inspector</div>
+      </article>
+    </section>
+
+    <section class="workspace-grid">
+      <section class="panel board-panel" aria-label="Live equipment desk board">
+        <div class="panel-header">
+          <div>
+            <h2>Live Equipment Desk Board</h2>
+            <p class="panel-sub">Select an item to inspect its on-chain revision trail and printable QR tag.</p>
+          </div>
+          <div class="board-controls">
+            <input type="search" id="searchInput" class="search-input" placeholder="Filter ID, borrower, actor..." aria-label="Filter equipment">
+          </div>
+        </div>
+
+        <div class="filter-bar" id="filterBar" role="group" aria-label="Filter by status">
+          <button type="button" class="filter-chip active" aria-pressed="true" data-filter="ALL">All</button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-filter="AVAILABLE">Available</button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-filter="CHECKED_OUT">Checked Out</button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-filter="HELD">Held</button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-filter="REPAIR_RECORDED">Repair Recorded</button>
+        </div>
+
+        <div class="asset-list" id="assetList" role="listbox" aria-label="Registered equipment"></div>
+      </section>
+
+      <section class="panel inspector-panel" aria-label="Asset inspector detail panel" id="inspectorPanel">
+        <div class="empty-state" id="inspectorEmpty">Select an asset from the desk board to inspect its live state.</div>
+        <div class="inspector-body hidden" id="inspectorBody">
+          <div class="inspector-head">
+            <div>
+              <div class="eyebrow">ASSET INSPECTOR</div>
+              <div class="inspector-title-row">
+                <h2 id="inspId">--</h2>
+                <span class="status-badge" id="inspStatus">--</span>
+              </div>
+              <div class="inspector-sub" id="inspMeta">Revision -- · Updated --</div>
+            </div>
+            <a id="inspGnowebLink" class="nav-btn" href="#" target="_blank" rel="noopener noreferrer">Open on Gno.land ↗</a>
+          </div>
+
+          <div class="alert-banner hidden" id="blockedBanner" role="alert">
+            <div class="alert-title" id="blockedTitle">REISSUE BLOCKED ON-CHAIN</div>
+            <div class="alert-desc" id="blockedDesc"></div>
+          </div>
+
+          <div class="detail-kv-grid" id="detailKvGrid"></div>
+
+          <div class="signer-card" id="signerCard">
+            <div class="card-header-row">
+              <h3>Independent Signer Separation</h3>
+              <span class="sep-badge" id="sepBadge">--</span>
+            </div>
+            <div class="signer-pair">
+              <div class="signer-box">
+                <div class="signer-role">Maintainer (Repair Attestation)</div>
+                <div class="signer-addr" id="signerMaintainer">--</div>
+                <div class="signer-note" id="signerMaintainerNote">--</div>
+              </div>
+              <div class="signer-box">
+                <div class="signer-role">Inspector (Clearance Attestation)</div>
+                <div class="signer-addr" id="signerInspector">--</div>
+                <div class="signer-note" id="signerInspectorNote">--</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="qr-cli-grid">
+            <div class="qr-tag-card" id="printableQrTag">
+              <div class="qr-tag-header">
+                <span class="qr-tag-brand">STOPTAG EQUIPMENT TAG</span>
+                <span class="status-badge" id="qrTagStatus">--</span>
+              </div>
+              <div class="qr-frame">
+                <img id="qrImg" alt="Asset QR code" width="180" height="180">
+              </div>
+              <div class="qr-tag-meta">
+                <div class="qr-tag-id" id="qrTagId">--</div>
+                <div class="qr-tag-rev" id="qrTagRev">REV --</div>
+              </div>
+              <div class="qr-tag-hint">Scan to open live Gno.land status path</div>
+              <div class="qr-actions no-print">
+                <button type="button" class="action-btn" id="printTagBtn">Print Tag</button>
+                <a id="qrDirectLink" class="action-btn secondary" href="#" target="_blank" rel="noopener noreferrer">Open on Gno.land ↗</a>
+              </div>
+            </div>
+
+            <div class="cli-card">
+              <div class="card-header-row">
+                <h3>Test On-Chain Guard (Simulation)</h3>
+                <button type="button" class="copy-btn" id="copyCliBtn">Copy CLI</button>
+              </div>
+              <p class="cli-desc" id="cliDesc">
+                Run a read-only dry-run against onyx-1 at the asset's live revision.
+              </p>
+              <pre class="cli-block"><code id="cliCode">--</code></pre>
+            </div>
+          </div>
+
+          <div class="history-card">
+            <h3>Reverse-Chronological Transition Audit</h3>
+            <div class="table-wrap">
+              <table class="audit-table">
+                <thead>
+                  <tr>
+                    <th>Rev</th>
+                    <th>Transition</th>
+                    <th>Actor</th>
+                    <th>Height</th>
+                    <th>Timestamp</th>
+                    <th>Fault</th>
+                    <th>Repair</th>
+                  </tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="panel invariants-panel" aria-label="On-chain invariants and role map">
+      <div class="invariants-grid">
+        <div>
+          <div class="eyebrow">STATE MACHINE RULES</div>
+          <h2>On-Chain Invariants</h2>
+          <div class="invariant-list">
+            <div class="invariant-item">
+              <span class="inv-num">01</span>
+              <div>
+                <div class="inv-title">Fault Hold Blocks Reissue</div>
+                <div class="inv-desc"><code>IssueAsset</code> panics unless status is strictly <code>AVAILABLE</code>; both <code>HELD</code> and <code>REPAIR_RECORDED</code> block checkout.</div>
+              </div>
+            </div>
+            <div class="invariant-item">
+              <span class="inv-num">02</span>
+              <div>
+                <div class="inv-title">Distinct Inspector Clearance</div>
+                <div class="inv-desc"><code>ClearRepair</code> panics if the inspector equals the repairer (<code>caller == a.Repairer</code>) or lacks the Inspector role.</div>
+              </div>
+            </div>
+            <div class="invariant-item">
+              <span class="inv-num">03</span>
+              <div>
+                <div class="inv-title">Exact Repair Revision Pinning</div>
+                <div class="inv-desc">Clearance must pass <code>repairRevision == a.RepairRevision == a.Revision</code>; new fault reports invalidate prior repairs.</div>
+              </div>
+            </div>
+            <div class="invariant-item">
+              <span class="inv-num">04</span>
+              <div>
+                <div class="inv-title">Optimistic Revision Concurrency</div>
+                <div class="inv-desc">Every state transition checks <code>expectedRevision == a.Revision</code> to reject stale desk or borrower transactions.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="eyebrow">LIVE ONYX-1 ROLE MAP</div>
+          <h2>Authorized Realm Signers</h2>
+          <div class="role-grid" id="roleGrid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
