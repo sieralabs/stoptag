@@ -29,7 +29,7 @@ from web.qr import (
     encode_qr_matrix,
     render_qr_svg,
 )
-from web.server import Config, DeskService, _serialize_bootstrap_json, create_server
+from web.server import Config, DeskService, RpcUnavailableError, _serialize_bootstrap_json, create_server
 
 
 ADMIN_ADDR = "g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq"
@@ -154,7 +154,9 @@ def _svg_to_matrix(svg_text: str, quiet_zone: int = 4) -> list[list[bool]]:
     assert path_el is not None
     d = path_el.attrib["d"]
     for match in re.finditer(r"M(\d+),(\d+)h(\d+)v1h-(\d+)z", d):
-        x, y, w = int(match.group(1)), int(match.group(2)), int(match.group(3))
+        x, y, w, back_w = map(int, match.groups())
+        if w != back_w:
+            raise ValueError(f"Mismatched SVG rect backtrack width: {w} != {back_w}")
         r = y - quiet_zone
         for dx in range(w):
             matrix[r][x - quiet_zone + dx] = True
@@ -485,7 +487,12 @@ def _make_mock_rpc_handler(state: _MockRpcState):
                 qs = parse_qs(parsed.query)
                 raw_hex = (qs.get("data") or [""])[0]
                 if raw_hex.startswith("0x"):
-                    query_str = bytes.fromhex(raw_hex[2:]).decode("utf-8")
+                    try:
+                        query_str = bytes.fromhex(raw_hex[2:]).decode("utf-8")
+                    except (ValueError, UnicodeDecodeError):
+                        self.send_response(HTTPStatus.BAD_REQUEST)
+                        self.end_headers()
+                        return
                 else:
                     query_str = unquote(raw_hex).strip('"')
 
@@ -549,6 +556,7 @@ class ServerIntegrationTests(unittest.TestCase):
         self.base = f"http://127.0.0.1:{self.web_server.server_address[1]}"
 
     def tearDown(self) -> None:
+        self.web_server.service.stop_background_refresh()
         self.web_server.shutdown()
         self.web_server.server_close()
         self.rpc_server.shutdown()
@@ -567,14 +575,27 @@ class ServerIntegrationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("Content-Type", ""))
         self.assertIn(b"STOPTAG", body)
+        for marker in (
+            b"/app.css?v=3",
+            b"/app.js?v=3",
+            b'id="printableQrTag"',
+            b'id="heroPrinterTag"',
+            b'id="downloadPngBtn"',
+            b'id="live-tag"',
+            b'id="fleet"',
+            b'id="guard"',
+            b'id="roles"',
+        ):
+            self.assertIn(marker, body)
 
-        status_css, headers_css, _ = self._get("/app.css?v=2")
+        status_css, headers_css, _ = self._get("/app.css?v=3")
         self.assertEqual(status_css, 200)
         self.assertIn("text/css", headers_css.get("Content-Type", ""))
 
-        status_js, headers_js, _ = self._get("/app.js?v=2")
+        status_js, headers_js, js_body = self._get("/app.js?v=3")
         self.assertEqual(status_js, 200)
         self.assertIn("javascript", headers_js.get("Content-Type", ""))
+        self.assertNotIn(b"innerHTML", js_body)
 
         for bad_path in ("/../server.py", "/%2e%2e/server.py", "/../../etc/passwd"):
             st, _, _ = self._get(bad_path)
@@ -636,7 +657,8 @@ class ServerIntegrationTests(unittest.TestCase):
 
         # Force cache expiry + RPC failure -> serves stale snapshot immediately (non-blocking SWR)
         self.rpc_state.fail = True
-        self.web_server.service._cached_at_mono = time.monotonic() - 100.0
+        with self.web_server.service._lock:
+            self.web_server.service._cached_at_mono = time.monotonic() - 100.0
         st_stale, _, raw_stale = self._get("/api/desk")
         self.assertEqual(st_stale, 200)
         stale_data = json.loads(raw_stale)
@@ -653,9 +675,10 @@ class ServerIntegrationTests(unittest.TestCase):
 
         # Cold cache + RPC failure -> clean 503
         cold_service = DeskService(self.cfg)
-        with self.assertRaises(Exception):
+        with self.assertRaises(RpcUnavailableError):
             cold_service.get_desk()
-        self.web_server.service._snapshot = None
+        with self.web_server.service._lock:
+            self.web_server.service._snapshot = None
         st_cold, _, raw_cold = self._get("/api/health")
         self.assertEqual(st_cold, 503)
         self.assertFalse(json.loads(raw_cold)["ok"])
