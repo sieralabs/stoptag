@@ -54,9 +54,9 @@ dev: toolchain-check ## Local chain + gnoweb on http://127.0.0.1:8888 with the r
 	gnodev local $(REALM)
 
 onyx-status: ## Print the onyx-1 chain id, latest height and block time
-	status_json="$$(curl -fsS "$(subst :443,,$(ONYX_RPC))/status")" && printf '%s\n' "$$status_json" | jq -e '.result | select(.node_info != null and .sync_info != null) | {network: .node_info.network, height: .sync_info.latest_block_height, time: .sync_info.latest_block_time, catching_up: .sync_info.catching_up}'
+	status_json="$$(curl -fsS "$(patsubst %:443,%,$(ONYX_RPC))/status")" && printf '%s\n' "$$status_json" | jq -e '.result | select(.node_info != null and .sync_info != null) | {network: .node_info.network, height: .sync_info.latest_block_height, time: .sync_info.latest_block_time, catching_up: .sync_info.catching_up}'
 
 onyx-simulate-deploy: toolchain-check ## Simulate the Onyx deploy with KEY (default stoptag-admin); broadcasts nothing
-	gnokey maketx addpkg -pkgpath $(PKGPATH) -pkgdir $(SUBMISSION) \
+	gnokey maketx addpkg -pkgpath "$(PKGPATH)" -pkgdir "$(SUBMISSION)" \
 		-gas-fee 100000ugnot -gas-wanted 100000000 \
-		-chainid $(ONYX_CHAIN) -remote $(ONYX_RPC) -simulate only -insecure-password-stdin "$(KEY)"
+		-chainid "$(ONYX_CHAIN)" -remote "$(ONYX_RPC)" -simulate=only -insecure-password-stdin "$(KEY)"
