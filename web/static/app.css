@@ -167,6 +167,7 @@ button {
 }
 
 .top-link:hover {
+  background-color: #11100e;
   color: var(--acc);
   border-bottom-color: var(--acc);
 }
@@ -469,6 +470,7 @@ button {
 }
 
 .serif-accent {
+  background-color: #0e0d0b;
   font-family: var(--serif);
   font-style: italic;
   font-weight: 400;
@@ -605,6 +607,7 @@ button {
 }
 
 .printer-label {
+  background-color: #1b1814;
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -853,7 +856,7 @@ button {
 }
 
 .dot-coral {
-  background-color: var(--acc-2);
+  background-color: var(--amber-paper);
 }
 
 .kpi-value {
@@ -1281,6 +1284,7 @@ button {
 }
 
 .sim-detail {
+  background-color: #11100d;
   font-size: 0.8rem;
   color: var(--text);
   word-break: break-word;
@@ -1406,6 +1410,7 @@ button {
 }
 
 .signer-note {
+  background-color: var(--bg-elev);
   font-size: 0.72rem;
   color: var(--text-muted);
 }
@@ -1463,12 +1468,14 @@ button {
 }
 
 .glossary-term {
+  background-color: var(--bg-2);
   font-size: 0.73rem;
   font-weight: 600;
   color: var(--acc);
 }
 
 .glossary-def {
+  background-color: var(--bg-2);
   font-size: 0.73rem;
   color: var(--text-muted);
 }
@@ -1562,6 +1569,22 @@ button {
   align-items: stretch;
   gap: 18px;
   padding: 6px 4px 16px;
+}
+
+.fleet-card.accent-AVAILABLE {
+  border-top: 6px solid var(--emerald);
+}
+
+.fleet-card.accent-HELD {
+  border-top: 6px solid var(--crimson);
+}
+
+.fleet-card.accent-REPAIR_RECORDED {
+  border-top: 6px solid var(--amber-paper);
+}
+
+.fleet-card.accent-CHECKED_OUT {
+  border-top: 6px solid #1d4ed8;
 }
 
 .fleet-card {
@@ -1827,6 +1850,7 @@ button {
 }
 
 .inv-title {
+  background-color: var(--bg-elev);
   font-size: 0.84rem;
   font-weight: 600;
   color: var(--text);
@@ -1834,6 +1858,7 @@ button {
 }
 
 .inv-desc {
+  background-color: var(--bg-elev);
   font-size: 0.74rem;
   color: var(--text-muted);
 }
@@ -1864,6 +1889,7 @@ button {
 }
 
 .role-addr {
+  background-color: var(--bg-elev);
   font-size: 0.76rem;
   color: var(--text);
   word-break: break-all;
@@ -1877,6 +1903,7 @@ button {
 }
 
 .footer-inner {
+  background-color: #0e0d0b;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -88,7 +88,7 @@
     if (typeof raw !== "string") return "#";
     try {
       const u = new URL(raw);
-      if (u.protocol === "https:" || u.protocol === "http:") {
+      if (u.protocol === "https:") {
         return u.toString();
       }
     } catch (_err) {
@@ -254,10 +254,13 @@
     if (asset.status === "CHECKED_OUT") {
       return `${id} · CHECKED OUT · ${tickerAddr(asset.borrower)} · REV ${asset.revision}`;
     }
-    if (asset.status === "AVAILABLE" && asset.distinct_clearance === true && asset.cleared_by) {
-      return `${id} · CLEARED BY ${tickerAddr(asset.cleared_by)} · AVAILABLE REV ${asset.revision}`;
+    if (asset.status === "AVAILABLE") {
+      if (asset.distinct_clearance === true && asset.cleared_by) {
+        return `${id} · CLEARED BY ${tickerAddr(asset.cleared_by)} · AVAILABLE REV ${asset.revision}`;
+      }
+      return `${id} · AVAILABLE REV ${asset.revision}`;
     }
-    return `${id} · AVAILABLE REV ${asset.revision}`;
+    return `${id} · ${asset.status || "UNKNOWN"} REV ${asset.revision}`;
   }
 
   function renderMarquee(desk) {
@@ -375,12 +378,17 @@
     } else if (asset.status === "CHECKED_OUT") {
       els.printerCustody.textContent = shortAddr(asset.borrower);
       els.printerAttest.textContent = "ISSUED BY DESK";
-    } else if (asset.distinct_clearance === true) {
-      els.printerCustody.textContent = `CLEARED r${asset.cleared_revision ?? "--"}`;
-      els.printerAttest.textContent = `DISTINCT · ${tickerAddr(asset.cleared_by)}`;
+    } else if (asset.status === "AVAILABLE") {
+      if (asset.distinct_clearance === true) {
+        els.printerCustody.textContent = `CLEARED r${asset.cleared_revision ?? "--"}`;
+        els.printerAttest.textContent = `DISTINCT · ${tickerAddr(asset.cleared_by)}`;
+      } else {
+        els.printerCustody.textContent = "AT DESK";
+        els.printerAttest.textContent = "READY FOR ISSUE";
+      }
     } else {
-      els.printerCustody.textContent = "AT DESK";
-      els.printerAttest.textContent = "READY FOR ISSUE";
+      els.printerCustody.textContent = asset.status || "UNKNOWN";
+      els.printerAttest.textContent = `BLOCK #${asset.updated_height ?? "--"}`;
     }
 
     els.printerVerdict.textContent = buildVerdictText(asset);
@@ -507,12 +515,18 @@
             : "Fault hold · Reissue blocked on-chain";
       } else if (asset.status === "REPAIR_RECORDED") {
         noteEl.textContent = `Repair #${asset.repair_code || "-"} @ r${asset.repair_revision || "-"} · Awaiting inspector`;
-      } else if (asset.status === "CHECKED_OUT" && asset.borrower) {
-        noteEl.textContent = `Borrower ${shortAddr(asset.borrower)}`;
-      } else if (asset.distinct_clearance === true && asset.cleared_revision) {
-        noteEl.textContent = `Cleared r${asset.cleared_revision} by ${tickerAddr(asset.cleared_by)}`;
+      } else if (asset.status === "CHECKED_OUT") {
+        noteEl.textContent = asset.borrower
+          ? `Borrower ${shortAddr(asset.borrower)}`
+          : "Checked out · In custody";
+      } else if (asset.status === "AVAILABLE") {
+        if (asset.distinct_clearance === true && asset.cleared_revision) {
+          noteEl.textContent = `Cleared r${asset.cleared_revision} by ${tickerAddr(asset.cleared_by)}`;
+        } else {
+          noteEl.textContent = `Block #${asset.updated_height ?? "--"} · Ready at desk`;
+        }
       } else {
-        noteEl.textContent = `Block #${asset.updated_height ?? "--"} · Ready at desk`;
+        noteEl.textContent = `${asset.status || "UNKNOWN"} · Block #${asset.updated_height ?? "--"}`;
       }
 
       const foot = document.createElement("div");
@@ -903,6 +917,7 @@
   }
 
   function applyDeskData(desk) {
+    if (!desk || typeof desk !== "object") return;
     state.desk = desk;
     const assets = Array.isArray(desk.assets) ? desk.assets : [];
 
