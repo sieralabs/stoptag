@@ -243,6 +243,9 @@
       empty.className = "empty-state";
       empty.textContent = "No equipment matches the current filter.";
       els.assetList.appendChild(empty);
+      if (focusedAssetId) {
+        els.searchInput.focus({ preventScroll: true });
+      }
       return;
     }
 
@@ -497,6 +500,14 @@
 
   function renderInspector(asset) {
     if (!asset || !state.desk) {
+      if (els.inspectorBody.contains(document.activeElement)) {
+        const firstRow = els.assetList.querySelector(".asset-item");
+        if (firstRow) {
+          firstRow.focus({ preventScroll: true });
+        } else {
+          els.searchInput.focus({ preventScroll: true });
+        }
+      }
       els.inspectorEmpty.classList.remove("hidden");
       els.inspectorBody.classList.add("hidden");
       return;
@@ -795,6 +806,31 @@
       }
     }
   }
+
+  els.assetList.addEventListener("keydown", (event) => {
+    const items = Array.from(els.assetList.querySelectorAll(".asset-item"));
+    if (items.length === 0) return;
+    const current = event.target.closest(".asset-item");
+    const idx = current ? items.indexOf(current) : -1;
+    let nextIdx = -1;
+    if (event.key === "ArrowDown") {
+      nextIdx = idx < items.length - 1 ? idx + 1 : 0;
+    } else if (event.key === "ArrowUp") {
+      nextIdx = idx > 0 ? idx - 1 : items.length - 1;
+    } else if (event.key === "Home") {
+      nextIdx = 0;
+    } else if (event.key === "End") {
+      nextIdx = items.length - 1;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    const targetBtn = items[nextIdx];
+    if (targetBtn) {
+      targetBtn.focus({ preventScroll: true });
+      targetBtn.click();
+    }
+  });
 
   els.filterBar.addEventListener("click", (event) => {
     const btn = event.target.closest(".filter-chip");

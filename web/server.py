@@ -301,11 +301,16 @@ class DeskService:
                 with self._lock:
                     self._refresh_in_flight = False
 
-        threading.Thread(
-            target=_runner,
-            name="stoptag-async-refresh",
-            daemon=True,
-        ).start()
+        try:
+            threading.Thread(
+                target=_runner,
+                name="stoptag-async-refresh",
+                daemon=True,
+            ).start()
+        except BaseException:
+            with self._lock:
+                self._refresh_in_flight = False
+            raise
 
     def _background_loop(self) -> None:
         while not self._bg_stop.is_set():
