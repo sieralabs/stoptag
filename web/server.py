@@ -60,13 +60,27 @@ class Config:
 
     @classmethod
     def from_env(cls) -> Config:
-        raw_port = int(os.environ.get("STOPTAG_WEB_PORT", "3018"))
+        raw_port_str = os.environ.get("STOPTAG_WEB_PORT", "3018")
+        try:
+            raw_port = int(raw_port_str)
+        except ValueError as exc:
+            raise ValueError(f"Invalid STOPTAG_WEB_PORT: {raw_port_str!r}") from exc
         if not (0 <= raw_port <= 65535):
             raise ValueError(f"STOPTAG_WEB_PORT out of range: {raw_port}")
-        cache_ttl = float(os.environ.get("STOPTAG_CACHE_TTL", "15"))
+
+        raw_ttl_str = os.environ.get("STOPTAG_CACHE_TTL", "15")
+        try:
+            cache_ttl = float(raw_ttl_str)
+        except ValueError as exc:
+            raise ValueError(f"Invalid STOPTAG_CACHE_TTL: {raw_ttl_str!r}") from exc
         if not math.isfinite(cache_ttl) or cache_ttl < 0:
             raise ValueError(f"Invalid STOPTAG_CACHE_TTL: {cache_ttl}")
-        rpc_timeout = float(os.environ.get("STOPTAG_RPC_TIMEOUT", "8"))
+
+        raw_timeout_str = os.environ.get("STOPTAG_RPC_TIMEOUT", "8")
+        try:
+            rpc_timeout = float(raw_timeout_str)
+        except ValueError as exc:
+            raise ValueError(f"Invalid STOPTAG_RPC_TIMEOUT: {raw_timeout_str!r}") from exc
         if not math.isfinite(rpc_timeout) or rpc_timeout <= 0 or rpc_timeout > 120:
             raise ValueError(f"Invalid STOPTAG_RPC_TIMEOUT: {rpc_timeout}")
         return cls(

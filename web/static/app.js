@@ -101,9 +101,10 @@
     return ts.replace("T", " ").replace(/\.\d+Z$/, "Z");
   }
 
-  function statusClass(status) {
-    const allowed = new Set(["AVAILABLE", "CHECKED_OUT", "HELD", "REPAIR_RECORDED"]);
-    return allowed.has(status) ? `status-${status}` : "status-UNKNOWN";
+  const ALLOWED_STATUSES = new Set(["AVAILABLE", "CHECKED_OUT", "HELD", "REPAIR_RECORDED"]);
+
+  function statusClass(status, prefix = "status") {
+    return ALLOWED_STATUSES.has(status) ? `${prefix}-${status}` : `${prefix}-UNKNOWN`;
   }
 
   function clearEl(node) {
@@ -248,7 +249,7 @@
     for (const asset of items) {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `asset-item accent-${asset.status || "UNKNOWN"}${asset.id === state.selectedId ? " selected" : ""}`;
+      btn.className = `asset-item ${statusClass(asset.status, "accent")}${asset.id === state.selectedId ? " selected" : ""}`;
       btn.dataset.assetId = asset.id;
       btn.setAttribute("role", "option");
       btn.setAttribute("aria-selected", asset.id === state.selectedId ? "true" : "false");
@@ -301,6 +302,14 @@
       els.assetList.appendChild(btn);
       if (focusedAssetId && asset.id === focusedAssetId) {
         btn.focus({ preventScroll: true });
+      }
+    }
+    if (focusedAssetId && !els.assetList.contains(document.activeElement)) {
+      const fallbackBtn = els.assetList.querySelector(".asset-item");
+      if (fallbackBtn) {
+        fallbackBtn.focus({ preventScroll: true });
+      } else {
+        els.searchInput.focus({ preventScroll: true });
       }
     }
   }
@@ -389,7 +398,8 @@
     const rev = Number.isInteger(asset.revision) ? asset.revision : 1;
 
     if (mode === "clear_same") {
-      const repairRev = asset.repair_revision ?? rev;
+      const rawRepairRev = asset.repair_revision ?? rev;
+      const repairRev = Number.isInteger(rawRepairRev) ? String(rawRepairRev) : shellQuote(rawRepairRev);
       const maintAddr = asset.repairer || roles.maintainer || "";
       const inspAddr = roles.inspector || "";
       let verdictClass = "rejected";

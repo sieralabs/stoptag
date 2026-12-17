@@ -4,7 +4,8 @@
   --surface-hover: #12161f;
   --surface-inset: #080a0f;
   --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-strong: #64748b;
+  --control-border: #5b677d;
   --text: #f0f4f8;
   --text-muted: #9fb0c4;
   --text-dim: #8b9bb0;
@@ -484,7 +485,7 @@ pre,
 .search-input {
   width: 100%;
   background: var(--surface-inset);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
   color: var(--text);
   padding: 8px 34px 8px 11px;
@@ -523,7 +524,7 @@ pre,
 .filter-chip {
   padding: 6px 4px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: var(--surface-inset);
   color: var(--text-muted);
   font-family: var(--mono);
@@ -1082,7 +1083,7 @@ pre,
 .sim-btn {
   padding: 6px 8px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--text-muted);
   font-family: var(--mono);
