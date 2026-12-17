@@ -154,7 +154,9 @@ def _svg_to_matrix(svg_text: str, quiet_zone: int = 4) -> list[list[bool]]:
     assert path_el is not None
     d = path_el.attrib["d"]
     for match in re.finditer(r"M(\d+),(\d+)h(\d+)v1h-(\d+)z", d):
-        x, y, w = int(match.group(1)), int(match.group(2)), int(match.group(3))
+        x, y, w, back_w = map(int, match.groups())
+        if w != back_w:
+            raise ValueError(f"Mismatched SVG rect backtrack width: {w} != {back_w}")
         r = y - quiet_zone
         for dx in range(w):
             matrix[r][x - quiet_zone + dx] = True

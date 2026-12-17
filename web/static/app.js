@@ -500,8 +500,11 @@
 
       const noteEl = document.createElement("div");
       noteEl.className = "fleet-note";
-      if (asset.status === "HELD" && asset.fault_code) {
-        noteEl.textContent = `Fault #${asset.fault_code} · Reissue blocked on-chain`;
+      if (asset.status === "HELD") {
+        noteEl.textContent =
+          asset.fault_code !== null && asset.fault_code !== undefined
+            ? `Fault #${asset.fault_code} · Reissue blocked on-chain`
+            : "Fault hold · Reissue blocked on-chain";
       } else if (asset.status === "REPAIR_RECORDED") {
         noteEl.textContent = `Repair #${asset.repair_code || "-"} @ r${asset.repair_revision || "-"} · Awaiting inspector`;
       } else if (asset.status === "CHECKED_OUT" && asset.borrower) {
@@ -840,6 +843,9 @@
     if (els.roleGrid.dataset.rolesKey === rolesKey) {
       return;
     }
+    const activeEl = document.activeElement;
+    const focusedCard = activeEl && els.roleGrid.contains(activeEl) ? activeEl.closest(".role-card") : null;
+    const focusedRole = focusedCard ? focusedCard.dataset.roleName : null;
     els.roleGrid.dataset.rolesKey = rolesKey;
     clearEl(els.roleGrid);
     const roles = desk.roles || {};
@@ -852,6 +858,7 @@
     for (const [label, addr] of ordered) {
       const card = document.createElement("div");
       card.className = "role-card";
+      card.dataset.roleName = label;
 
       const meta = document.createElement("div");
       meta.className = "role-meta";
@@ -874,6 +881,9 @@
       card.appendChild(meta);
       card.appendChild(btn);
       els.roleGrid.appendChild(card);
+      if (focusedRole && focusedRole === label) {
+        btn.focus({ preventScroll: true });
+      }
     }
   }
 
@@ -931,7 +941,17 @@
 
     let qrUrl = null;
     try {
-      const qrResp = await fetch(`/api/qr?id=${encodeURIComponent(asset.id)}`, { cache: "no-store" });
+      const qrController = new AbortController();
+      const qrTimerId = window.setTimeout(() => qrController.abort(), 10000);
+      let qrResp;
+      try {
+        qrResp = await fetch(`/api/qr?id=${encodeURIComponent(asset.id)}`, {
+          cache: "no-store",
+          signal: qrController.signal,
+        });
+      } finally {
+        window.clearTimeout(qrTimerId);
+      }
       if (!qrResp.ok) {
         throw new Error(`QR fetch HTTP ${qrResp.status}`);
       }

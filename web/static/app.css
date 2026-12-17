@@ -79,6 +79,7 @@ button {
   outline-offset: 2px;
 }
 
+.serrated-paper:focus-visible,
 .serrated-paper :focus-visible {
   outline-color: var(--acc-2);
 }
@@ -100,17 +101,19 @@ button {
   position: sticky;
   top: 0;
   z-index: 60;
-  height: 56px;
+  min-height: 56px;
+  padding-block: 8px;
   background-color: #11100e;
   border-bottom: 1px solid var(--line-strong);
 }
 
 .topbar-inner {
-  height: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
+  background-color: #11100e;
 }
 
 .brand {
@@ -126,6 +129,7 @@ button {
 }
 
 .brand-title {
+  background-color: #11100e;
   font-family: var(--mono);
   font-weight: 600;
   font-size: 0.86rem;
@@ -135,10 +139,12 @@ button {
 }
 
 .brand-sep {
+  background-color: #11100e;
   color: var(--acc-2);
 }
 
 .brand-net {
+  background-color: #11100e;
   color: var(--acc);
 }
 
@@ -149,6 +155,7 @@ button {
 }
 
 .top-link {
+  background-color: #11100e;
   font-size: 0.74rem;
   font-weight: 500;
   letter-spacing: 0.08em;
@@ -165,14 +172,16 @@ button {
 }
 
 .top-ext {
+  background-color: #11100e;
   color: var(--text);
 }
 
 .topbar-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  gap: 8px;
+  min-width: 0;
 }
 
 .chain-pill {
@@ -440,6 +449,7 @@ button {
 }
 
 .hero-sync-meta {
+  background-color: #0e0d0b;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -448,6 +458,7 @@ button {
 }
 
 .hero-title {
+  background-color: #0e0d0b;
   margin: 0 0 14px;
   font-family: var(--display);
   font-weight: 900;
@@ -467,6 +478,7 @@ button {
 }
 
 .hero-pitch {
+  background-color: #0e0d0b;
   margin: 0 0 18px;
   max-width: 54ch;
   font-size: 0.9rem;
@@ -487,6 +499,7 @@ button {
 }
 
 .realm-pill-label {
+  background-color: var(--bg-2);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.09em;
@@ -495,6 +508,7 @@ button {
 }
 
 .realm-pill-path {
+  background-color: var(--bg-2);
   min-width: 0;
   flex: 1;
   overflow: hidden;
@@ -910,6 +924,7 @@ button {
 }
 
 .section-eyebrow {
+  background-color: #0e0d0b;
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.11em;
@@ -1147,6 +1162,7 @@ button {
 }
 
 .panel-eyebrow {
+  background-color: var(--bg-2);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -1258,6 +1274,7 @@ button {
 }
 
 .sim-detail-label {
+  background-color: #11100d;
   font-size: 0.65rem;
   letter-spacing: 0.09em;
   color: var(--text-muted);
@@ -1837,6 +1854,7 @@ button {
 }
 
 .role-name {
+  background-color: var(--bg-elev);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -1925,7 +1943,12 @@ button {
 
 @media (max-width: 860px) {
   .top-nav {
-    display: none;
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
   }
 
   .bottom-grid {
@@ -2037,6 +2060,15 @@ button {
     color: #000000 !important;
     border: 2px solid #000000;
     box-shadow: none !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  #printableQrTag .tag-verdict-bar {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    background-color: #16140f !important;
+    color: #ffffff !important;
   }
 
   #printableQrTag::after {
