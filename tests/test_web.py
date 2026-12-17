@@ -567,14 +567,27 @@ class ServerIntegrationTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn("text/html", headers.get("Content-Type", ""))
         self.assertIn(b"STOPTAG", body)
+        for marker in (
+            b"/app.css?v=3",
+            b"/app.js?v=3",
+            b'id="printableQrTag"',
+            b'id="heroPrinterTag"',
+            b'id="downloadPngBtn"',
+            b'id="live-tag"',
+            b'id="fleet"',
+            b'id="guard"',
+            b'id="roles"',
+        ):
+            self.assertIn(marker, body)
 
-        status_css, headers_css, _ = self._get("/app.css?v=2")
+        status_css, headers_css, _ = self._get("/app.css?v=3")
         self.assertEqual(status_css, 200)
         self.assertIn("text/css", headers_css.get("Content-Type", ""))
 
-        status_js, headers_js, _ = self._get("/app.js?v=2")
+        status_js, headers_js, js_body = self._get("/app.js?v=3")
         self.assertEqual(status_js, 200)
         self.assertIn("javascript", headers_js.get("Content-Type", ""))
+        self.assertNotIn(b"innerHTML", js_body)
 
         for bad_path in ("/../server.py", "/%2e%2e/server.py", "/../../etc/passwd"):
             st, _, _ = self._get(bad_path)
