@@ -119,7 +119,10 @@ class OnyxRpcClient:
         self.timeout = timeout
 
     def _get_json(self, url: str) -> dict[str, Any]:
-        parsed = urlparse(url)
+        try:
+            parsed = urlparse(url)
+        except ValueError as exc:
+            raise RpcUnavailableError("Invalid RPC URL") from exc
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise RpcUnavailableError("Invalid RPC URL")
         try:
@@ -136,7 +139,7 @@ class OnyxRpcClient:
             raise RpcUnavailableError("RPC response exceeded size limit")
         try:
             data = json.loads(raw.decode("utf-8-sig"))
-        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        except (UnicodeDecodeError, json.JSONDecodeError, RecursionError, ValueError) as exc:
             raise RpcUnavailableError(f"Invalid RPC JSON response: {exc}") from exc
         if not isinstance(data, dict):
             raise RpcUnavailableError("Unexpected RPC payload shape")
@@ -311,6 +314,8 @@ class DeskService:
 
     def start_background_refresh(self) -> None:
         """Start daemon thread that pre-warms immediately and refreshes every TTL."""
+        if self.config.cache_ttl <= 0:
+            return
         with self._lock:
             if self._bg_thread is not None and self._bg_thread.is_alive():
                 return
@@ -333,6 +338,8 @@ class DeskService:
 
     def peek_desk(self) -> dict[str, Any] | None:
         """Return cached desk snapshot immediately from RAM without blocking on RPC."""
+        if self.config.cache_ttl <= 0:
+            return None
         now = time.monotonic()
         with self._lock:
             if self._snapshot is None:
@@ -344,6 +351,15 @@ class DeskService:
             return payload
 
     def get_desk(self) -> dict[str, Any]:
+        if self.config.cache_ttl <= 0:
+            try:
+                fresh = self._do_refresh()
+                return {**fresh, "stale": False}
+            except RpcUnavailableError as exc:
+                with self._lock:
+                    if self._snapshot is not None:
+                        return {**self._snapshot, "stale": True, "rpc_error": str(exc)}
+                raise
         now = time.monotonic()
         with self._lock:
             if self._snapshot is not None:
@@ -456,6 +472,7 @@ class DeskService:
 class StopTagHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
     daemon_threads = True
+    request_queue_size = 64
 
     def __init__(
         self,
@@ -465,7 +482,24 @@ class StopTagHTTPServer(ThreadingHTTPServer):
     ) -> None:
         self.service = service
         self.static_dir = static_dir.resolve()
+        self._conn_sem = threading.BoundedSemaphore(64)
         super().__init__(server_address, StopTagRequestHandler)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._conn_sem.release()
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        if not self._conn_sem.acquire(timeout=1.0):
+            self.close_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._conn_sem.release()
+            raise
 
     def server_close(self) -> None:
         self.service.stop_background_refresh()
@@ -474,6 +508,7 @@ class StopTagHTTPServer(ThreadingHTTPServer):
 
 class StopTagRequestHandler(BaseHTTPRequestHandler):
     server: StopTagHTTPServer
+    timeout = 10
 
     def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
         return

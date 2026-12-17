@@ -6,6 +6,7 @@
     filter: "ALL",
     search: "",
     selectedId: null,
+    pendingUrlSelection: null,
     simMode: "issue",
     loading: false,
     maintAddrFull: "",
@@ -291,6 +292,7 @@
       btn.appendChild(top);
       btn.appendChild(meta);
       btn.addEventListener("click", () => {
+        state.pendingUrlSelection = null;
         state.selectedId = asset.id;
         updateUrlSelection(asset.id);
         syncBoardSelection();
@@ -383,7 +385,7 @@
     const remote = shellQuote("https://rpc.onyx.testnets.gno.land:443");
     const assetArg = shellQuote(asset.id);
     const roles = desk.roles || {};
-    const borrowerArg = shellQuote(roles.inspector || "<borrower-address>");
+    const borrowerArg = shellQuote(roles.inspector || "BORROWER_ADDRESS");
     const rev = Number.isInteger(asset.revision) ? asset.revision : 1;
 
     if (mode === "clear_same") {
@@ -407,7 +409,7 @@
         `gnokey maketx call -pkgpath ${pkgPath} \\`,
         `  -func ClearRepair -args ${assetArg} -args ${repairRev} \\`,
         `  -gas-fee 35000ugnot -gas-wanted 35000000 -max-deposit 1500000ugnot \\`,
-        `  -chainid ${chainId} -remote ${remote} -simulate=only <maintainer-key>`,
+        `  -chainid ${chainId} -remote ${remote} -simulate=only MAINTAINER_KEY`,
       ].join("\n");
       return { verdictClass, verdictText, detail, cli };
     }
@@ -418,7 +420,7 @@
         `gnokey maketx call -pkgpath ${pkgPath} \\`,
         `  -func IssueAsset -args ${assetArg} -args ${borrowerArg} -args ${staleRev} \\`,
         `  -gas-fee 35000ugnot -gas-wanted 35000000 -max-deposit 1500000ugnot \\`,
-        `  -chainid ${chainId} -remote ${remote} -simulate=only <desk-key>`,
+        `  -chainid ${chainId} -remote ${remote} -simulate=only DESK_KEY`,
       ].join("\n");
       return {
         verdictClass: "rejected",
@@ -434,13 +436,13 @@
       `gnokey maketx call -pkgpath ${pkgPath} \\`,
       `  -func IssueAsset -args ${assetArg} -args ${borrowerArg} -args ${rev} \\`,
       `  -gas-fee 35000ugnot -gas-wanted 35000000 -max-deposit 1500000ugnot \\`,
-      `  -chainid ${chainId} -remote ${remote} -simulate=only <desk-key>`,
+      `  -chainid ${chainId} -remote ${remote} -simulate=only DESK_KEY`,
     ].join("\n");
     return {
       verdictClass: allowed ? "allowed" : "rejected",
       verdictText: allowed ? "ALLOWED" : "REJECTED",
       detail: allowed
-        ? `AVAILABLE -> CHECKED_OUT at rev ${rev}`
+        ? `AVAILABLE -> CHECKED_OUT at rev ${rev + 1}`
         : `VM panic: asset is not available (${asset.status})`,
       cli,
     };
@@ -719,17 +721,15 @@
     state.desk = desk;
     const assets = Array.isArray(desk.assets) ? desk.assets : [];
 
-    if (!state.selectedId) {
-      const requested = getInitialAssetParam();
-      if (requested && assets.some((a) => a.id === requested)) {
-        state.selectedId = requested;
-      } else if (assets.length > 0) {
-        const priority =
-          assets.find((a) => a.status === "HELD") ||
-          assets.find((a) => a.status === "REPAIR_RECORDED") ||
-          assets[0];
-        state.selectedId = priority.id;
-      }
+    if (state.pendingUrlSelection && assets.some((a) => a.id === state.pendingUrlSelection)) {
+      state.selectedId = state.pendingUrlSelection;
+      state.pendingUrlSelection = null;
+    } else if (!state.selectedId && assets.length > 0) {
+      const priority =
+        assets.find((a) => a.status === "HELD") ||
+        assets.find((a) => a.status === "REPAIR_RECORDED") ||
+        assets[0];
+      state.selectedId = priority.id;
     } else if (assets.length > 0 && !assets.some((a) => a.id === state.selectedId)) {
       state.selectedId = assets[0].id;
     }
@@ -870,6 +870,7 @@
     window.print();
   });
 
+  state.pendingUrlSelection = getInitialAssetParam();
   const bootstrap = readBootstrap();
   if (bootstrap) {
     applyDeskData(bootstrap);

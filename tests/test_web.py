@@ -786,6 +786,39 @@ class ServerIntegrationTests(unittest.TestCase):
             svc.stop_background_refresh()
             self.assertIsNone(svc._bg_thread)
 
+    def test_zero_ttl_disables_cache_and_background_loop(self) -> None:
+        class CountingRpcClient:
+            def __init__(self) -> None:
+                self.calls = 0
+
+            def fetch_status(self) -> dict[str, object]:
+                self.calls += 1
+                return {
+                    "network": "onyx-1",
+                    "height": 1923000 + self.calls,
+                    "block_time": "2026-12-17T10:00:00Z",
+                }
+
+            def query_render(self, render_path: str) -> str:
+                if render_path.endswith(":"):
+                    return SAMPLE_INDEX_MD
+                aid = render_path.split(":asset/", 1)[1]
+                return SAMPLE_ASSETS_MD[aid]
+
+        client = CountingRpcClient()
+        zero_cfg = Config(host="127.0.0.1", port=0, pkg_path=PKG_PATH, cache_ttl=0.0, rpc_timeout=2.0)
+        svc = DeskService(zero_cfg, client=client)  # type: ignore[arg-type]
+        svc.start_background_refresh()
+        self.assertIsNone(svc._bg_thread)
+        self.assertEqual(client.calls, 0)
+        self.assertIsNone(svc.peek_desk())
+
+        d1 = svc.get_desk()
+        d2 = svc.get_desk()
+        self.assertEqual(d1["height"], 1923001)
+        self.assertEqual(d2["height"], 1923002)
+        self.assertEqual(client.calls, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
