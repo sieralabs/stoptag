@@ -76,7 +76,7 @@ def parse_asset_markdown(
     asset_id: str | None = None,
 ) -> dict[str, Any] | None:
     """Parse renderAsset() markdown from the StopTag realm, or None if not found."""
-    stripped = markdown.strip()
+    stripped = markdown.lstrip("\ufeff").strip()
     if not stripped or stripped.startswith("# StopTag asset not found"):
         return None
 

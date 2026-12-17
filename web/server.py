@@ -10,6 +10,7 @@ from http import HTTPStatus
 from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import math
 import mimetypes
 import os
 from pathlib import Path
@@ -59,14 +60,23 @@ class Config:
 
     @classmethod
     def from_env(cls) -> Config:
+        raw_port = int(os.environ.get("STOPTAG_WEB_PORT", "3018"))
+        if not (0 <= raw_port <= 65535):
+            raise ValueError(f"STOPTAG_WEB_PORT out of range: {raw_port}")
+        cache_ttl = float(os.environ.get("STOPTAG_CACHE_TTL", "15"))
+        if not math.isfinite(cache_ttl) or cache_ttl < 0:
+            raise ValueError(f"Invalid STOPTAG_CACHE_TTL: {cache_ttl}")
+        rpc_timeout = float(os.environ.get("STOPTAG_RPC_TIMEOUT", "8"))
+        if not math.isfinite(rpc_timeout) or rpc_timeout <= 0 or rpc_timeout > 120:
+            raise ValueError(f"Invalid STOPTAG_RPC_TIMEOUT: {rpc_timeout}")
         return cls(
             host=os.environ.get("STOPTAG_WEB_HOST", "0.0.0.0"),
-            port=int(os.environ.get("STOPTAG_WEB_PORT", "3018")),
+            port=raw_port,
             rpc_url=os.environ.get("STOPTAG_RPC_URL", DEFAULT_RPC_URL),
             pkg_path=os.environ.get("STOPTAG_PKG_PATH", DEFAULT_PKG_PATH),
             gnoweb_base=os.environ.get("STOPTAG_GNOWEB_BASE", DEFAULT_GNOWEB_BASE),
-            cache_ttl=float(os.environ.get("STOPTAG_CACHE_TTL", "15")),
-            rpc_timeout=float(os.environ.get("STOPTAG_RPC_TIMEOUT", "8")),
+            cache_ttl=cache_ttl,
+            rpc_timeout=rpc_timeout,
         )
 
 
@@ -127,11 +137,15 @@ class OnyxRpcClient:
         result = _require_dict(payload.get("result"), "status.result")
         node_info = _require_dict(result.get("node_info") or {}, "status.node_info")
         sync_info = _require_dict(result.get("sync_info") or {}, "status.sync_info")
-        raw_height = sync_info.get("latest_block_height", "0")
+        raw_height = sync_info.get("latest_block_height")
+        if isinstance(raw_height, bool) or raw_height is None:
+            raise RpcUnavailableError(f"Invalid block height: {raw_height!r}")
         try:
             height = int(raw_height)
         except (TypeError, ValueError, OverflowError) as exc:
             raise RpcUnavailableError(f"Invalid block height: {raw_height!r}") from exc
+        if height < 0:
+            raise RpcUnavailableError(f"Negative block height: {height}")
         return {
             "network": str(node_info.get("network") or "unknown"),
             "height": height,
@@ -188,11 +202,11 @@ class DeskService:
         index_md = self.client.query_render(f"{self.config.pkg_path}:")
         parsed_index = parse_index_markdown(index_md)
 
-        asset_ids = [
+        asset_ids = list(dict.fromkeys(
             entry["id"]
             for entry in parsed_index["assets"]
             if is_valid_asset_id(entry["id"])
-        ][:MAX_INDEX_ASSETS]
+        ))[:MAX_INDEX_ASSETS]
 
         assets: list[dict[str, Any]] = []
         if asset_ids:
@@ -230,12 +244,11 @@ class DeskService:
                 and (now - self._cached_at_mono) < self.config.cache_ttl
             ):
                 return {**self._snapshot, "stale": False}
-            if (
-                self._snapshot is not None
-                and self._last_error is not None
-                and (now - self._last_error_mono) < min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
-            ):
-                return {**self._snapshot, "stale": True, "rpc_error": self._last_error}
+            backoff = min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
+            if self._last_error is not None and backoff > 0 and (now - self._last_error_mono) < backoff:
+                if self._snapshot is not None:
+                    return {**self._snapshot, "stale": True, "rpc_error": self._last_error}
+                raise RpcUnavailableError(self._last_error)
 
         with self._refresh_lock:
             now = time.monotonic()
@@ -245,12 +258,11 @@ class DeskService:
                     and (now - self._cached_at_mono) < self.config.cache_ttl
                 ):
                     return {**self._snapshot, "stale": False}
-                if (
-                    self._snapshot is not None
-                    and self._last_error is not None
-                    and (now - self._last_error_mono) < min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
-                ):
-                    return {**self._snapshot, "stale": True, "rpc_error": self._last_error}
+                backoff = min(STALE_RETRY_BACKOFF_SECONDS, self.config.cache_ttl)
+                if self._last_error is not None and backoff > 0 and (now - self._last_error_mono) < backoff:
+                    if self._snapshot is not None:
+                        return {**self._snapshot, "stale": True, "rpc_error": self._last_error}
+                    raise RpcUnavailableError(self._last_error)
 
             try:
                 fresh = self._fetch_live_snapshot()
