@@ -402,7 +402,7 @@
   }
 
   function renderTopAndSummary(desk) {
-    const net = desk.network || "onyx-1";
+    const net = desk.network || "gnoland-1";
     const height = typeof desk.height === "number" ? `#${desk.height}` : "--";
     els.chainText.textContent = `${net} · Block ${height}`;
     els.chainDot.className = desk.rpc_error ? "pulse-dot stale" : "pulse-dot";
@@ -578,8 +578,8 @@
 
   function buildGuardSimulation(asset, desk, mode) {
     const pkgPath = shellQuote(desk.pkg_path || "");
-    const chainId = shellQuote(desk.network || "onyx-1");
-    const remote = shellQuote("https://rpc.onyx.testnets.gno.land:443");
+    const chainId = shellQuote(desk.network || "gnoland-1");
+    const remote = shellQuote("https://rpc.gno.land:443");
     const assetArg = shellQuote(asset.id);
     const roles = desk.roles || {};
     const borrowerArg = shellQuote(roles.inspector || "BORROWER_ADDRESS");
@@ -1144,7 +1144,7 @@
       y += 60;
       ctx.fillStyle = "#524d43";
       ctx.font = "500 15px 'IBM Plex Mono', monospace";
-      ctx.fillText("Data by Gno.land Onyx RPC · Read-only proof", W / 2, y);
+      ctx.fillText("Data by Gno.land Mainnet RPC · Read-only proof", W / 2, y);
 
       const fileName = `stoptag-${safeFileSegment(asset.id)}-rev${asset.revision}.png`;
       const pngBlob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -1210,8 +1210,8 @@
       applyDeskData(desk);
     } catch (err) {
       els.chainDot.className = "pulse-dot error";
-      els.chainText.textContent = "onyx-1 unreachable";
-      els.rpcBanner.textContent = `Unable to query live Onyx RPC (${err.message}). Retrying automatically.`;
+      els.chainText.textContent = "gnoland-1 unreachable";
+      els.rpcBanner.textContent = `Unable to query live Gno.land RPC (${err.message}). Retrying automatically.`;
       els.rpcBanner.classList.remove("hidden");
     } finally {
       state.loading = false;
