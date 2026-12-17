@@ -576,7 +576,7 @@ class ServerIntegrationTests(unittest.TestCase):
         self.assertIn("text/html", headers.get("Content-Type", ""))
         self.assertIn(b"STOPTAG", body)
         for marker in (
-            b"/app.css?v=4",
+            b"/app.css?v=5",
             b"/app.js?v=3",
             b'id="printableQrTag"',
             b'id="heroPrinterTag"',
@@ -588,7 +588,7 @@ class ServerIntegrationTests(unittest.TestCase):
         ):
             self.assertIn(marker, body)
 
-        status_css, headers_css, _ = self._get("/app.css?v=4")
+        status_css, headers_css, _ = self._get("/app.css?v=5")
         self.assertEqual(status_css, 200)
         self.assertIn("text/css", headers_css.get("Content-Type", ""))
 
