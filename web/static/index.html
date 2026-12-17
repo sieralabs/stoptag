@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800;900&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  <link rel="stylesheet" href="/app.css?v=4">
+  <link rel="stylesheet" href="/app.css?v=5">
 </head>
 <body id="top">
   <header class="topbar no-print">
@@ -213,7 +213,8 @@
             </div>
 
             <div class="tag-barcode-foot">
-              <svg class="barcode-svg" viewBox="0 0 260 28" width="260" height="28" aria-hidden="true">
+              <div class="barcode-scan-wrap" aria-hidden="true">
+                <svg class="barcode-svg" viewBox="0 0 260 28" width="260" height="28" aria-hidden="true">
                 <g fill="#16140f">
                   <rect x="2" y="0" width="3" height="28"/><rect x="7" y="0" width="1" height="28"/>
                   <rect x="10" y="0" width="4" height="28"/><rect x="17" y="0" width="2" height="28"/>
@@ -241,7 +242,8 @@
                   <rect x="243" y="0" width="2" height="28"/><rect x="248" y="0" width="3" height="28"/>
                   <rect x="254" y="0" width="4" height="28"/>
                 </g>
-              </svg>
+                </svg>
+              </div>
               <div class="tag-proof-caption">Data by Gno.land Onyx RPC · Read-only proof</div>
             </div>
           </article>
