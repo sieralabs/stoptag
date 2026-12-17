@@ -459,22 +459,23 @@ button {
 }
 
 .hero-title {
-  background-color: #0e0d0b;
   margin: 0 0 14px;
   font-family: var(--display);
-  font-weight: 900;
-  font-size: clamp(2.55rem, 4.7vw, 4.15rem);
-  line-height: 0.96;
-  letter-spacing: -0.04em;
+  font-weight: 800;
+  font-size: clamp(2.45rem, 4.4vw, 3.95rem);
+  line-height: 1.12;
+  letter-spacing: -0.012em;
   color: var(--text);
 }
 
 .serif-accent {
-  background-color: #0e0d0b;
+  display: inline-block;
+  margin-top: 0.06em;
   font-family: var(--serif);
   font-style: italic;
   font-weight: 400;
-  letter-spacing: -0.015em;
+  line-height: 1.1;
+  letter-spacing: 0;
   color: var(--acc);
   padding-right: 0.08em;
 }
@@ -940,8 +941,8 @@ button {
   font-family: var(--display);
   font-weight: 800;
   font-size: clamp(1.75rem, 3vw, 2.5rem);
-  line-height: 1.04;
-  letter-spacing: -0.03em;
+  line-height: 1.14;
+  letter-spacing: -0.015em;
   color: var(--text);
 }
 
@@ -1347,6 +1348,8 @@ button {
 
 .signer-card-item {
   height: 100%;
+  min-width: 0;
+  overflow: hidden;
   padding: 14px;
   border-radius: 8px;
   border: 1px solid var(--line);
@@ -1359,9 +1362,11 @@ button {
 
 .signer-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px 8px;
+  min-width: 0;
 }
 
 .signer-role {
@@ -1375,11 +1380,14 @@ button {
   border-radius: 4px;
   border: 1px solid var(--line-strong);
   background-color: var(--bg-2);
-  font-size: 0.65rem;
+  font-size: 0.62rem;
   font-weight: 600;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   color: var(--text-muted);
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .signer-pill.ok {
