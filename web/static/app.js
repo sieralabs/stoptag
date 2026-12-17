@@ -85,16 +85,23 @@
   };
 
   function safeExternalUrl(raw) {
-    if (typeof raw !== "string") return "#";
+    if (typeof raw !== "string") return "";
     try {
       const u = new URL(raw);
-      if (u.protocol === "https:") {
+      const host = u.hostname.toLowerCase();
+      const allowedHost =
+        host === "gno.land" ||
+        host.endsWith(".gno.land") ||
+        host === "sieralabs.com" ||
+        host.endsWith(".sieralabs.com") ||
+        host === "github.com";
+      if (u.protocol === "https:" && allowedHost) {
         return u.toString();
       }
     } catch (_err) {
-      return "#";
+      return "";
     }
-    return "#";
+    return "";
   }
 
   function shellQuote(raw) {
@@ -106,19 +113,19 @@
   }
 
   function shortAddr(addr) {
-    if (!addr) return "--";
+    if (typeof addr !== "string" || !addr) return "--";
     if (addr.length <= 18) return addr;
     return `${addr.slice(0, 10)}...${addr.slice(-6)}`;
   }
 
   function tickerAddr(addr) {
-    if (!addr) return "--";
+    if (typeof addr !== "string" || !addr) return "--";
     if (addr.length <= 10) return addr.toUpperCase();
     return `${addr.slice(0, 4).toUpperCase()}...${addr.slice(-3).toUpperCase()}`;
   }
 
   function formatTs(ts) {
-    if (!ts) return "--";
+    if (typeof ts !== "string" || !ts) return "--";
     return ts.replace("T", " ").replace(/\.\d+Z$/, "Z");
   }
 
@@ -403,7 +410,14 @@
     const pkgPath = desk.pkg_path || "";
     els.pkgPathInline.textContent = pkgPath;
     els.pkgPathInline.title = pkgPath;
-    els.gnowebRealmLink.href = safeExternalUrl(desk.gnoweb_url);
+    const safeRealmUrl = safeExternalUrl(desk.gnoweb_url);
+    if (safeRealmUrl) {
+      els.gnowebRealmLink.href = safeRealmUrl;
+      els.gnowebRealmLink.classList.remove("hidden");
+    } else {
+      els.gnowebRealmLink.removeAttribute("href");
+      els.gnowebRealmLink.classList.add("hidden");
+    }
     els.heroBlockTime.textContent = formatTs(desk.block_time);
     els.heroCachedAt.textContent = formatTs(desk.cached_at);
 
@@ -488,7 +502,7 @@
       btn.setAttribute("role", "option");
       btn.setAttribute("aria-selected", isSelected ? "true" : "false");
 
-      const top = document.createElement("div");
+      const top = document.createElement("span");
       top.className = "fleet-card-top";
 
       const revEl = document.createElement("span");
@@ -502,11 +516,11 @@
       top.appendChild(revEl);
       top.appendChild(badge);
 
-      const idEl = document.createElement("div");
+      const idEl = document.createElement("span");
       idEl.className = "fleet-id";
       idEl.textContent = asset.id;
 
-      const noteEl = document.createElement("div");
+      const noteEl = document.createElement("span");
       noteEl.className = "fleet-note";
       if (asset.status === "HELD") {
         noteEl.textContent =
@@ -529,7 +543,7 @@
         noteEl.textContent = `${asset.status || "UNKNOWN"} · Block #${asset.updated_height ?? "--"}`;
       }
 
-      const foot = document.createElement("div");
+      const foot = document.createElement("span");
       foot.className = "fleet-foot";
       const blkSpan = document.createElement("span");
       blkSpan.textContent = `#${asset.updated_height ?? "--"}`;
@@ -725,7 +739,14 @@
     }
     els.qrImg.alt = `QR code for ${asset.id} on Gno.land`;
 
-    els.inspGnowebLink.href = safeExternalUrl(asset.gnoweb_url);
+    const safeAssetUrl = safeExternalUrl(asset.gnoweb_url);
+    if (safeAssetUrl) {
+      els.inspGnowebLink.href = safeAssetUrl;
+      els.inspGnowebLink.classList.remove("hidden");
+    } else {
+      els.inspGnowebLink.removeAttribute("href");
+      els.inspGnowebLink.classList.add("hidden");
+    }
 
     // Dual-Signer Attestation Cards
     const roles = state.desk.roles || {};

@@ -1638,6 +1638,7 @@ button {
 }
 
 .fleet-id {
+  display: block;
   font-family: var(--display);
   font-weight: 900;
   font-size: 1.35rem;
@@ -1649,6 +1650,7 @@ button {
 }
 
 .fleet-note {
+  display: block;
   font-size: 0.73rem;
   color: var(--ink-muted);
   border-top: 1px dashed var(--paper-line);
