@@ -1,0 +1,465 @@
+"""Read-only HTTP server for the StopTag Live QR Desk companion app (stdlib only)."""
+
+from __future__ import annotations
+
+import base64
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import mimetypes
+import os
+from pathlib import Path
+import threading
+import time
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, quote, unquote, urlparse
+from urllib.request import Request, urlopen
+
+from web.parser import is_valid_asset_id, parse_asset_markdown, parse_index_markdown
+from web.qr import render_qr_svg
+
+
+DEFAULT_RPC_URL = "https://rpc.onyx.testnets.gno.land"
+DEFAULT_PKG_PATH = "gno.land/r/g1eu99wwrf3ahhg9r36pf3rdcfj22x9pjrzuezpq/stoptagapp"
+DEFAULT_GNOWEB_BASE = "https://onyx.testnets.gno.land"
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+_MIME_OVERRIDES = {
+    ".html": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "application/javascript; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".json": "application/json; charset=utf-8",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+}
+
+
+class RpcUnavailableError(RuntimeError):
+    """Raised when the Onyx RPC cannot be reached and no cached snapshot exists."""
+
+
+@dataclass(frozen=True)
+class Config:
+    host: str = "0.0.0.0"
+    port: int = 3018
+    rpc_url: str = DEFAULT_RPC_URL
+    pkg_path: str = DEFAULT_PKG_PATH
+    gnoweb_base: str = DEFAULT_GNOWEB_BASE
+    cache_ttl: float = 15.0
+    rpc_timeout: float = 8.0
+
+    @classmethod
+    def from_env(cls) -> Config:
+        return cls(
+            host=os.environ.get("STOPTAG_WEB_HOST", "0.0.0.0"),
+            port=int(os.environ.get("STOPTAG_WEB_PORT", "3018")),
+            rpc_url=os.environ.get("STOPTAG_RPC_URL", DEFAULT_RPC_URL),
+            pkg_path=os.environ.get("STOPTAG_PKG_PATH", DEFAULT_PKG_PATH),
+            gnoweb_base=os.environ.get("STOPTAG_GNOWEB_BASE", DEFAULT_GNOWEB_BASE),
+            cache_ttl=float(os.environ.get("STOPTAG_CACHE_TTL", "15")),
+            rpc_timeout=float(os.environ.get("STOPTAG_RPC_TIMEOUT", "8")),
+        )
+
+
+def normalize_rpc_base(rpc_url: str) -> str:
+    base = rpc_url.strip().rstrip("/")
+    for suffix in ("/abci_query", "/status"):
+        if base.endswith(suffix):
+            base = base[: -len(suffix)]
+    return base.rstrip("/")
+
+
+def build_gnoweb_url(gnoweb_base: str, pkg_path: str, suffix: str = "") -> str:
+    rel = pkg_path[len("gno.land/") :] if pkg_path.startswith("gno.land/") else pkg_path.lstrip("/")
+    return f"{gnoweb_base.rstrip('/')}/{rel}{suffix}"
+
+
+class OnyxRpcClient:
+    """Minimal read-only client for Gno Tendermint/BFT JSON-RPC endpoints."""
+
+    def __init__(self, rpc_url: str, timeout: float = 8.0) -> None:
+        self.base_url = normalize_rpc_base(rpc_url)
+        self.timeout = timeout
+
+    def _get_json(self, url: str) -> dict[str, Any]:
+        req = Request(url, headers={"Accept": "application/json", "User-Agent": "stoptag-web/1.0"})
+        try:
+            with urlopen(req, timeout=self.timeout) as resp:
+                raw = resp.read()
+        except (HTTPError, URLError, OSError, TimeoutError) as exc:
+            raise RpcUnavailableError(f"RPC request failed: {exc}") from exc
+        try:
+            data = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise RpcUnavailableError(f"Invalid RPC JSON response: {exc}") from exc
+        if not isinstance(data, dict):
+            raise RpcUnavailableError("Unexpected RPC payload shape")
+        if "error" in data and data["error"]:
+            raise RpcUnavailableError(f"RPC returned error: {data['error']}")
+        return data
+
+    def fetch_status(self) -> dict[str, Any]:
+        payload = self._get_json(f"{self.base_url}/status")
+        result = payload.get("result") or {}
+        node_info = result.get("node_info") or {}
+        sync_info = result.get("sync_info") or {}
+        raw_height = sync_info.get("latest_block_height", "0")
+        try:
+            height = int(raw_height)
+        except (TypeError, ValueError):
+            height = 0
+        return {
+            "network": str(node_info.get("network") or "unknown"),
+            "height": height,
+            "block_time": str(sync_info.get("latest_block_time") or ""),
+        }
+
+    def query_render(self, render_path: str) -> str:
+        hex_data = "0x" + render_path.encode("utf-8").hex()
+        q_path = quote('"vm/qrender"', safe="")
+        url = f"{self.base_url}/abci_query?path={q_path}&data={hex_data}"
+        payload = self._get_json(url)
+        result = payload.get("result") or {}
+        response = result.get("response") or {}
+        resp_base = response.get("ResponseBase") or {}
+        err = resp_base.get("Error")
+        if err:
+            raise RpcUnavailableError(f"ABCI query error: {err}")
+        b64_data = resp_base.get("Data")
+        if not b64_data:
+            return ""
+        try:
+            return base64.b64decode(b64_data).decode("utf-8")
+        except (ValueError, UnicodeDecodeError) as exc:
+            raise RpcUnavailableError(f"Invalid base64 render data: {exc}") from exc
+
+
+class DeskService:
+    """Thread-safe 15s TTL-cached aggregator for live StopTag desk & asset views."""
+
+    def __init__(self, config: Config, client: OnyxRpcClient | None = None) -> None:
+        self.config = config
+        self.client = client or OnyxRpcClient(config.rpc_url, timeout=config.rpc_timeout)
+        self._lock = threading.Lock()
+        self._snapshot: dict[str, Any] | None = None
+        self._cached_at_mono: float = 0.0
+
+    def _fetch_live_snapshot(self) -> dict[str, Any]:
+        status = self.client.fetch_status()
+        index_md = self.client.query_render(f"{self.config.pkg_path}:")
+        parsed_index = parse_index_markdown(index_md)
+
+        assets: list[dict[str, Any]] = []
+        for entry in parsed_index["assets"]:
+            asset_id = entry["id"]
+            asset_md = self.client.query_render(f"{self.config.pkg_path}:asset/{asset_id}")
+            detail = parse_asset_markdown(asset_md, asset_id=asset_id)
+            if detail is None:
+                continue
+            detail["gnoweb_url"] = build_gnoweb_url(
+                self.config.gnoweb_base,
+                self.config.pkg_path,
+                f":asset/{asset_id}",
+            )
+            assets.append(detail)
+
+        summary = {
+            "total": len(assets),
+            "available": sum(1 for a in assets if a["status"] == "AVAILABLE"),
+            "checked_out": sum(1 for a in assets if a["status"] == "CHECKED_OUT"),
+            "held": sum(1 for a in assets if a["status"] == "HELD"),
+            "repair_recorded": sum(1 for a in assets if a["status"] == "REPAIR_RECORDED"),
+        }
+
+        return {
+            "network": status["network"],
+            "height": status["height"],
+            "block_time": status["block_time"],
+            "pkg_path": self.config.pkg_path,
+            "gnoweb_url": build_gnoweb_url(self.config.gnoweb_base, self.config.pkg_path),
+            "roles": parsed_index["roles"],
+            "summary": summary,
+            "assets": assets,
+            "cached_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+
+    def get_desk(self) -> dict[str, Any]:
+        with self._lock:
+            now = time.monotonic()
+            if (
+                self._snapshot is not None
+                and (now - self._cached_at_mono) < self.config.cache_ttl
+            ):
+                return {**self._snapshot, "stale": False}
+
+            try:
+                fresh = self._fetch_live_snapshot()
+            except RpcUnavailableError as exc:
+                if self._snapshot is not None:
+                    return {
+                        **self._snapshot,
+                        "stale": True,
+                        "rpc_error": str(exc),
+                    }
+                raise
+
+            self._snapshot = fresh
+            self._cached_at_mono = time.monotonic()
+            return {**fresh, "stale": False}
+
+    def get_health(self) -> dict[str, Any]:
+        desk = self.get_desk()
+        summary = desk["summary"]
+        health: dict[str, Any] = {
+            "ok": True,
+            "network": desk["network"],
+            "height": desk["height"],
+            "block_time": desk["block_time"],
+            "pkg_path": desk["pkg_path"],
+            "assets_count": summary["total"],
+            "status_counts": {
+                "available": summary["available"],
+                "checked_out": summary["checked_out"],
+                "held": summary["held"],
+                "repair_recorded": summary["repair_recorded"],
+            },
+            "stale": desk.get("stale", False),
+        }
+        if "rpc_error" in desk:
+            health["rpc_error"] = desk["rpc_error"]
+        return health
+
+    def get_asset(self, asset_id: str) -> dict[str, Any] | None:
+        desk = self.get_desk()
+        for asset in desk["assets"]:
+            if asset["id"] == asset_id:
+                return {
+                    **asset,
+                    "network": desk["network"],
+                    "height": desk["height"],
+                    "block_time": desk["block_time"],
+                    "pkg_path": desk["pkg_path"],
+                    "roles": desk["roles"],
+                    "stale": desk.get("stale", False),
+                }
+        return None
+
+
+class StopTagHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = True
+    daemon_threads = True
+
+    def __init__(
+        self,
+        server_address: tuple[str, int],
+        service: DeskService,
+        static_dir: Path = STATIC_DIR,
+    ) -> None:
+        self.service = service
+        self.static_dir = static_dir.resolve()
+        super().__init__(server_address, StopTagRequestHandler)
+
+
+class StopTagRequestHandler(BaseHTTPRequestHandler):
+    server: StopTagHTTPServer
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        return
+
+    def _send_bytes(
+        self,
+        status: int,
+        body: bytes,
+        content_type: str,
+        cache_control: str = "no-cache",
+        send_body: bool = True,
+    ) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache_control)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        if send_body and body:
+            self.wfile.write(body)
+
+    def _send_json(
+        self,
+        status: int,
+        payload: dict[str, Any],
+        send_body: bool = True,
+    ) -> None:
+        raw = json.dumps(payload, separators=(",", ":")).encode("utf-8")
+        self._send_bytes(
+            status,
+            raw,
+            "application/json; charset=utf-8",
+            cache_control="no-store",
+            send_body=send_body,
+        )
+
+    def do_HEAD(self) -> None:
+        self._handle_request(send_body=False)
+
+    def do_GET(self) -> None:
+        self._handle_request(send_body=True)
+
+    def _handle_request(self, send_body: bool) -> None:
+        parsed = urlparse(self.path)
+        raw_path = parsed.path
+
+        if raw_path == "/api/health":
+            try:
+                payload = self.server.service.get_health()
+                self._send_json(HTTPStatus.OK, payload, send_body=send_body)
+            except RpcUnavailableError as exc:
+                self._send_json(
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                    {"ok": False, "error": str(exc)},
+                    send_body=send_body,
+                )
+            return
+
+        if raw_path == "/api/desk":
+            try:
+                payload = self.server.service.get_desk()
+                self._send_json(HTTPStatus.OK, payload, send_body=send_body)
+            except RpcUnavailableError as exc:
+                self._send_json(
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                    {"ok": False, "error": str(exc)},
+                    send_body=send_body,
+                )
+            return
+
+        if raw_path.startswith("/api/asset/"):
+            asset_id = unquote(raw_path[len("/api/asset/") :])
+            if not is_valid_asset_id(asset_id):
+                self._send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error": "invalid asset id"},
+                    send_body=send_body,
+                )
+                return
+            try:
+                asset = self.server.service.get_asset(asset_id)
+            except RpcUnavailableError as exc:
+                self._send_json(
+                    HTTPStatus.SERVICE_UNAVAILABLE,
+                    {"ok": False, "error": str(exc)},
+                    send_body=send_body,
+                )
+                return
+            if asset is None:
+                self._send_json(
+                    HTTPStatus.NOT_FOUND,
+                    {"error": "asset not found", "id": asset_id},
+                    send_body=send_body,
+                )
+                return
+            self._send_json(HTTPStatus.OK, asset, send_body=send_body)
+            return
+
+        if raw_path == "/api/qr":
+            params = parse_qs(parsed.query, keep_blank_values=True)
+            asset_id = (params.get("id") or [""])[0]
+            if not is_valid_asset_id(asset_id):
+                self._send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error": "invalid asset id"},
+                    send_body=send_body,
+                )
+                return
+            cfg = self.server.service.config
+            target_url = build_gnoweb_url(cfg.gnoweb_base, cfg.pkg_path, f":asset/{asset_id}")
+            svg = render_qr_svg(target_url).encode("utf-8")
+            self._send_bytes(
+                HTTPStatus.OK,
+                svg,
+                "image/svg+xml",
+                cache_control="public, max-age=300",
+                send_body=send_body,
+            )
+            return
+
+        if raw_path.startswith("/api/"):
+            self._send_json(
+                HTTPStatus.NOT_FOUND,
+                {"error": "endpoint not found"},
+                send_body=send_body,
+            )
+            return
+
+        self._serve_static(raw_path, send_body=send_body)
+
+    def _serve_static(self, raw_path: str, send_body: bool) -> None:
+        decoded = unquote(raw_path)
+        if "\x00" in decoded:
+            self._send_json(HTTPStatus.BAD_REQUEST, {"error": "invalid path"}, send_body=send_body)
+            return
+
+        rel = "index.html" if decoded in ("", "/") else decoded.lstrip("/")
+        if ".." in Path(rel).parts:
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "forbidden"}, send_body=send_body)
+            return
+
+        static_root = self.server.static_dir
+        candidate = (static_root / rel).resolve()
+        if not candidate.is_relative_to(static_root):
+            self._send_json(HTTPStatus.FORBIDDEN, {"error": "forbidden"}, send_body=send_body)
+            return
+
+        if not candidate.exists() or not candidate.is_file():
+            self._send_json(HTTPStatus.NOT_FOUND, {"error": "not found"}, send_body=send_body)
+            return
+
+        ext = candidate.suffix.lower()
+        content_type = _MIME_OVERRIDES.get(ext)
+        if not content_type:
+            guessed, _ = mimetypes.guess_type(str(candidate))
+            content_type = guessed or "application/octet-stream"
+
+        cache_control = "no-cache" if ext == ".html" else "public, max-age=3600"
+        data = candidate.read_bytes()
+        self._send_bytes(
+            HTTPStatus.OK,
+            data,
+            content_type,
+            cache_control=cache_control,
+            send_body=send_body,
+        )
+
+
+def create_server(
+    config: Config | None = None,
+    static_dir: Path = STATIC_DIR,
+) -> StopTagHTTPServer:
+    cfg = config or Config.from_env()
+    service = DeskService(cfg)
+    return StopTagHTTPServer((cfg.host, cfg.port), service=service, static_dir=static_dir)
+
+
+def main() -> None:
+    cfg = Config.from_env()
+    server = create_server(cfg)
+    print(
+        f"StopTag Live QR Desk listening on http://{cfg.host}:{cfg.port} "
+        f"(rpc={cfg.rpc_url}, pkg={cfg.pkg_path})",
+        flush=True,
+    )
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
