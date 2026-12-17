@@ -1,6 +1,8 @@
-<p align="center">
-  <img src="docs/assets/banner.png" width="100%" alt="StopTag — Shared-equipment checkout desk on Gno.land. A fault blocks checkout until a different authorized inspector clears that exact repair revision." />
-</p>
+https://github.com/user-attachments/assets/da1e1c24-8107-4009-93bb-d8529c10be8c
+
+Also on YouTube: https://youtu.be/Bqq9pyjaIHE
+
+Live website: https://stoptag.sieralabs.com
 
 <div align="center">
 
